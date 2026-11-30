@@ -1,0 +1,101 @@
+# notes-journal.daily — Daily/YYYY-MM-DD.md.
+# The document type for this skill. It is not an engine library: a vault selects
+# this file by repository path. It extends doc-verify:references for link checks.
+# One dated H1 owns a required "## Work map" and zero or more trailing
+# "## Work item - <topic>" sections. This module owns that hierarchy,
+# repository references, and section-local promotion oracles. works_map.py lint
+# owns frontmatter/H1 dates, pre-root content, section-local bullets, indentation,
+# Work map max depth, unique/non-empty work items, and nowledgemem URI validation.
+schema_version: 2
+kind: verification-module
+module: notes-journal.daily
+extends: [doc-verify:references]
+oracles:
+  work_map_briefs(D, S):
+    ask: >-
+      This Work map section is a concise high-level index listing every
+      substantive topic with key briefs only, grouped by workstream intent rather
+      than agent seat. It stays shallow (topic plus 1 to 3 key briefs), links
+      Nowledge Mem evidence (using compact denotational hyperlinks where helpful),
+      uses Markdown primitives (**bold** keywords/verdicts, `code` literals,
+      *italic* caveats/open states) for 5-second scannability, preserves open
+      checks, and avoids duplicating blow-by-blow details from Work item sections.
+      It fails as a raw activity dump, a flat unstyled wall of text, a prose
+      status report, or a deep step-by-step log.
+    evidence: core.body(D, S)
+    threshold: 0
+    max_bytes: 36000
+  work_item_outline(D, S):
+    ask: >-
+      This Work item section is a co-authored info-plus-updates outline for one
+      active topic. Human context, thoughts, and questions coexist with concise
+      agent updates prefixed AGENT:. Agent lines leverage Markdown primitives
+      (**bold** key verdicts, `code` literals, *italic* caveats, denotational
+      hyperlinks) while human lines stay verbatim. Checkboxes are sparse. There
+      are no tables, callouts, extra headings, bold status lead-ins, or clock
+      times. Links hide verbose backing material. It fails if the section is a
+      third-person status report or a raw activity dump.
+    evidence: core.body(D, S)
+    threshold: 0
+    max_bytes: 36000
+rules:
+  journal_root(D, R): core.section(D, R, root), core.depth(D, R, 1)
+  journal_child(D, S): journal_root(D, R), core.child(D, R, S)
+  top_section(D, S): core.section(D, S, _), core.depth(D, S, 2)
+  work_map(D, S): journal_child(D, S), core.depth(D, S, 2), core.heading(D, S, 'Work map')
+  work_item(D, S): journal_child(D, S), core.depth(D, S, 2), core.heading(D, S, H), matches(H, '^Work item - \\S')
+  stray_h2(D, S): top_section(D, S), not journal_child(D, S)
+  unnamed_h2(D, S): journal_child(D, S), core.depth(D, S, 2), not work_map(D, S), not work_item(D, S)
+  too_deep(D, S): core.depth(D, S, N), N > 2
+  work_item_before_work_map(D, S): work_map(D, W), work_item(D, S), core.order(D, W, WN), core.order(D, S, SN), SN < WN
+constraints:
+  daily-one-root:
+    forall: core.meta(D, kind, daily)
+    require: count(R, journal_root(D, R), N), N =:= 1
+    severity: error
+    message: "{D} must have exactly one dated H1 root"
+    repair: "Keep exactly one '# YYYY-MM-DD' matching the filename before all H2 sections."
+  daily-one-work-map:
+    forall: core.meta(D, kind, daily)
+    require: count(S, work_map(D, S), N), N =:= 1
+    severity: error
+    message: "{D} must have exactly one Work map section under its H1"
+    repair: "Add one '## Work map' under the dated H1 listing every topic with key briefs."
+  daily-no-deep-heading:
+    forall: too_deep(D, S)
+    forbid: too_deep(D, S)
+    severity: error
+    message: "{D} has a heading deeper than H2 ({S})"
+    repair: "Keep only the dated H1 and its H2 sections; put other structure in nested bullets."
+  daily-no-stray-h2:
+    forall: stray_h2(D, S)
+    forbid: stray_h2(D, S)
+    severity: error
+    message: "{D} has an H2 outside the dated H1 ({S})"
+    repair: "Nest Work map and optional Work item sections under the single dated H1."
+  daily-no-unnamed-h2:
+    forall: unnamed_h2(D, S)
+    forbid: unnamed_h2(D, S)
+    severity: error
+    message: "{D} has a journal section {S} that is neither 'Work map' nor 'Work item - <topic>'"
+    repair: "Use only '## Work map' and zero or more '## Work item - <topic>' sections."
+  daily-work-item-trailing:
+    forall: work_item_before_work_map(D, S)
+    forbid: work_item_before_work_map(D, S)
+    severity: error
+    message: "{S} in {D} appears before Work map"
+    repair: "Place all '## Work item - <topic>' sections after '## Work map'."
+  daily-work-map-briefs:
+    forall: work_map(D, S)
+    require: work_map_briefs(D, S)
+    severity: error
+    profiles: [promotion]
+    message: "{S} in {D} is not a concise topic-and-briefs Work map"
+    repair: "List each topic with 1 to 3 key briefs, link Nowledge Mem evidence, and move details to Work item sections."
+  daily-work-item-outline:
+    forall: work_item(D, S)
+    require: work_item_outline(D, S)
+    severity: error
+    profiles: [promotion]
+    message: "{S} in {D} is not a co-authored info-plus-updates Work item outline"
+    repair: "Pair human context/questions with concise AGENT: updates and hide verbose material behind links."
