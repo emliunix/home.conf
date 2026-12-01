@@ -13,7 +13,7 @@
 > simplified, merged, fast-pathed, or extended when the change serves the target.
 > **Requirements & efficiency toward the goal always win over process.** A skip
 > records a one-line reason in the worklog; completing a skill checklist is not
-> success. Do not write designs, grills, or receipts whose only job is to bless
+> success. Do not write designs or receipts whose only job is to bless
 > work already specified. Rulings live in design files, dated; the goal file
 > references them by path — a ruling never lives only here (it dies when the
 > goal closes).
@@ -86,14 +86,15 @@ not a workstream.
 
 ### Phase P1 — <phase-name> — `brief` | `populated` | `closed`
 
-Phase states. `brief` = one-line purpose + design list only (no bodies, no grill,
-no impl). `populated` = brief expanded to full design bodies. `closed` = all
-designs landed. Owner: the manager (supervisor/orchestrator duty). Trigger
-`brief`→`populated`: all upstream generative deps at their threshold (`landed`
-for outcome-volatile, `reviewed` for content-volatile). Reversion
-`populated`→`brief` on replan after a breach/supersession.
+Phase states. `brief` = one-line purpose + design list only (no bodies, no
+promotion, no impl). `populated` = brief expanded to full design bodies.
+`closed` = all designs landed. Owner: the manager (supervisor/orchestrator
+duty). Trigger `brief`→`populated`: all upstream generative deps at their
+threshold (`landed` for outcome-volatile, `ready` [or historical `reviewed`]
+for content-volatile). Reversion `populated`→`brief` on replan after a
+breach/supersession.
 
-- design/NN — `draft|reviewed|pending-retro|landed` — covers R1 — scope
+- design/NN — `draft|ready|pending-retro|landed` — covers R1 — scope
   module:goal-file-skill
 
 **Phase DAG** (inter-workstream only; intra-workstream edges live in that
@@ -113,15 +114,16 @@ Resource analysis on the phase DAG: `env-setup` / `env-teardown` /
 resource edge** (cap 2–3 concurrent for supervisor depth).
 
 **Per-workstream workflow flowchart** (process flow; the 4-word status table
-stays the source of truth for status). Nodes: Prep (action) → Grill (decision) →
-Defend (decision) → Rematch? (action) → Implement (decision) → Verify (action) →
-Retro (action). Edge labels: `PASS` / `NEEDS-FIX` / `FAIL` / `ESCALATE` /
-`ROUTE: BREAKOUT` / `ROUTE: BACK` / `ROUTE: SUPERSEDE` / `ROUTE: DEFER` / `SKIP`. FAIL never sets
-a status; BREAKOUT may revert `draft`; SUPERSEDE keeps last status + `Superseded
-by:`. Hooks are typed slots on an edge (`[+step]` / `[-step]`). **Legend
-mandatory.** The edge-label vocabulary and this flowchart are defined in
-`goal-authoring.md`; the `flow-*` skills reference them and reconcile toward this skill,
-not the reverse. The four-word status table and roles live in `flow-common`.
+stays the source of truth for status). Nodes: Prep (action) → Promote (decision:
+`doc-verify --profile promotion`) → KeyTests (action: translate `## Verification`)
+→ Implement (decision) → Verify (action) → Retro (action). Edge labels: `PASS` /
+`FAIL` / `ESCALATE` / `ROUTE: BREAKOUT` / `ROUTE: BACK` / `ROUTE: SUPERSEDE` /
+`SKIP`. FAIL never sets a status; BREAKOUT may revert `draft`; SUPERSEDE keeps
+last status + `Superseded by:`. Hooks are typed slots on an edge (`[+step]` /
+`[-step]`). **Legend mandatory.** The edge-label vocabulary and this flowchart
+are defined in `goal-authoring.md`; the `flow-*` skills reference them and
+reconcile toward this skill, not the reverse. The four-word status table and
+roles live in `flow-common`.
 
 ## Workflow slots
 
@@ -135,8 +137,8 @@ One slot per design in Design files. Inner loop and wrong-design exit are
 - **Depends on:** design/MM | none
 - **Worktree:** `required | not-needed`; reason; base/ref
 - **Test tier:** focused | full | milestone-e2e | none; reason
-- **Review handoff:** `<receipt path> §Review handoff — <topic>`
-- **Loop:** `flow-grill-review` → `flow:impl` (`flow-common`) → `flow-retro`
+- **Verification evidence:** `<receipt or worklog path>`
+- **Loop:** `doc-verify` (`--profile promotion`) → `flow:impl` (`flow-common`: `## Verification` → key tests) → `flow-retro`
 - **Gate:** AC check along **Covers** to the anchored root
 - **Exit:** impl-loop breakout → `flow-common` breakout adjudication. Proved
   wrong machine → supersede this file, do not revert it.
@@ -154,10 +156,10 @@ Dated one-liners, each with its design-file pointer
 (`2026-08-19 — editor is coded-against-schema → design/47 §3`). The ruling word
 itself, never the rationale.
 
-## Review outcome
+## Verification outcome
 
-Verdict + findings table (id, severity, item, disposition), one line each.
-Evidence lives in the worklog.
+Hands-on verification summary + findings table (id, severity, item, disposition),
+one line each. Evidence lives in the worklog.
 
 ## Open threads
 

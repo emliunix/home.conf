@@ -25,13 +25,13 @@ function body(content: string): string {
   return content.slice(frontmatter(content).length + 8);
 }
 
-const STATUS_WORDS = ["draft", "reviewed", "pending-retro", "landed"] as const;
+const STATUS_WORDS = ["draft", "ready", "pending-retro", "landed"] as const;
 
 describe("L0 contract lint: lifecycle status words", () => {
   it("flow-common's lifecycle table lists each status word exactly once with one owner", () => {
     const expectedOwners: Record<(typeof STATUS_WORDS)[number], string> = {
       draft: "drafter",
-      reviewed: "flow-grill-review",
+      ready: "manager",
       "pending-retro": "implementation gate",
       landed: "flow-retro",
     };
@@ -45,40 +45,41 @@ describe("L0 contract lint: lifecycle status words", () => {
   });
 
   it("each status word is set by exactly one gate across the skills", () => {
-    // The review gate sets reviewed; the implementation gate (flow-common,
-    // followed by flow-grill-review) sets pending-retro; flow-retro sets landed.
-    expect(grill!.content).toContain("Set `Status: reviewed`");
+    // Promotion gate (doc-verify --profile promotion in flow-common) sets ready;
+    // implementation gate (flow-common) sets pending-retro; flow-retro sets landed.
+    expect(common!.content).toContain("set `Status: ready`");
     expect(common!.content).toContain("set `Status: pending-retro`");
     expect(retro!.content).toContain("set `Status: landed`");
 
-    // No skill claims a status owned by another gate.
-    expect(grill!.content).not.toMatch(/set `Status: landed`/i);
-    expect(grill!.content).toContain("`Status: landed` belong to `flow-retro`");
-    expect(retro!.content).not.toMatch(/set `Status: (draft|reviewed)`/i);
-    // flow-grill-review's pending-retro mention delegates to flow-common's gate.
-    expect(grill!.content).toMatch(
-      /implementation gate[^.\n]*is `flow-common`'s[\s\S]*?setting `Status: pending-retro`/,
-    );
+    // flow-grill-review is retired as a mandatory gate and sets no lifecycle status.
+    expect(grill!.content).toContain("**Status: retired from the standard flow lifecycle.**");
+    expect(grill!.content).toContain("Do **not** run grill/defend/rematch rounds");
+    expect(grill!.content).not.toMatch(/\bset `Status: landed`/i);
+    expect(retro!.content).not.toMatch(/set `Status: (draft|ready|reviewed)`/i);
   });
 });
 
 describe("L0 contract lint: write-target split", () => {
-  it("write targets referenced by flow-common and flow-retro exist in flow-grill-review's section map", () => {
-    // flow-common records the round count in the worklog and keeps the design
-    // body canon; both targets must exist per flow-grill-review's split.
+  it("write targets referenced by flow-common and flow-retro agree on the design/worklog split", () => {
     expect(common!.content).toContain("worklog/NN-<same-topic>.md");
     expect(common!.content).toContain("design body stays canon");
-    expect(grill!.content).toContain("Worklog `worklog/NN-<same-topic>.md`");
-    expect(grill!.content).toContain("Design **Review**");
-    expect(grill!.content).toContain("Design **Status**");
+    expect(common!.content).toContain("never pasted into the design body");
 
     // flow-retro's retro record targets the same worklog the section map owns.
     expect(retro!.content).toContain("worklog/NN-<same-topic>.md");
   });
 
   it("prose ledgers are banned from the design body on both sides of the split", () => {
-    expect(grill!.content).toContain("Do not paste angles, findings, or defense into the design");
+    expect(common!.content).toContain("never pasted into the design body");
     expect(retro!.content).toContain("Do not paste retro prose into the design body");
+  });
+});
+
+describe("L0 contract lint: verification-to-key-tests chain", () => {
+  it("flow-common requires translating ## Verification directly into key tests", () => {
+    const impl = sectionText(common!.content, "## Implementation gate");
+    expect(impl).toContain("Translate `## Verification` directly into key tests");
+    expect(impl).toContain("seeded-defect-gate");
   });
 });
 
@@ -103,13 +104,20 @@ describe("L0 contract lint: dispatch phrases and skill mentions", () => {
   });
 
   it("every composed or referenced skill mention resolves to a checked-in skill", async () => {
-    // Status words and design-file name prefixes are not skill mentions.
-    const nonSkillTokens = new Set(["pending-retro", "draft-followup", "goal-", "ref-"]);
+    // Status words, doc-verify tool/constraint ids, and design-file prefixes are not skill mentions.
+    const nonSkillTokens = new Set(["pending-retro", "draft-followup", "goal-", "ref-", "doc-verify"]);
     const mentions = new Set<string>();
     for (const skill of skills) {
       for (const match of skill.content.matchAll(/`([a-z][a-z-]+)`/g)) {
         const token = match[1]!;
-        if (!nonSkillTokens.has(token) && token.includes("-")) mentions.add(token);
+        if (
+          !nonSkillTokens.has(token) &&
+          !token.startsWith("design-") &&
+          !token.startsWith("artifact-") &&
+          token.includes("-")
+        ) {
+          mentions.add(token);
+        }
       }
     }
 
@@ -130,7 +138,7 @@ describe("L0 contract lint: dispatch phrases and skill mentions", () => {
 
 /** The stage check each flow skill carries for module documents (design/08). */
 const MODULE_DOCS_STAGES = [
-  { skill: grill, section: "## Draft contract" },
+  { skill: common, section: "## Design contract and promotion gate" },
   { skill: common, section: "## Implementation gate" },
   { skill: retro, section: "### 5. Close the loop" },
 ] as const;
@@ -168,7 +176,7 @@ describe("L0 contract lint: retro outcomes (design/09)", () => {
 
   it("flow-retro states the row test and the four verdicts", () => {
     expect(verdicts).toContain("**The test.**");
-    expect(verdicts).toMatch(/\*\*Covers\*\*[\s\S]*\*\*Verification design\*\*/);
+    expect(verdicts).toMatch(/\*\*Covers\*\*[\s\S]*\*\*Verification\*\*/);
     for (const verdict of ["**Land**", "**Land with follow-ups**", "**Route back to implementation**", "**Breakout**"]) {
       expect(verdicts, verdict).toContain(verdict);
     }

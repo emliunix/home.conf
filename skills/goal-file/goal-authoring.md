@@ -33,9 +33,9 @@ Then it answers: what is the anchored root (and which later additions still bind
 
 The discipline rule: **the goal file tracks, the design file decides, the worklog tells.** A status change never requires editing prose; a ruling never lives only here (it dies when the goal closes).
 
-**Standing law (compiled, not duplicated).** *Process is recommendation, not ceremony.* Steps may be skipped, simplified, merged, fast-pathed, or extended when the change serves the target. **Requirements & efficiency toward the goal always win over process.** A skip records a one-line reason in the worklog; a checklist completed is not success. Do not write designs, grills, or receipts whose only job is to bless work already specified.
+**Standing law (compiled, not duplicated).** *Process is recommendation, not ceremony.* Steps may be skipped, simplified, merged, fast-pathed, or extended when the change serves the target. **Requirements & efficiency toward the goal always win over process.** A skip records a one-line reason in the worklog; a checklist completed is not success. Do not write designs or receipts whose only job is to bless work already specified.
 
-**Layers.** This skill is generic authoring — shape only. Loop machinery (`flow-grill-review`, `flow-common` implementation gate, `flow-retro`) is not restated here. The project `AGENTS.md` adds that repo’s floor (standing skills, how Prep is filled). The goal file vendors the **project + goal** tier of standing law for agent context, and references the **flow-* process tier** and design bodies by pointer — it never restates them.
+**Layers.** This skill is generic authoring — shape only. Loop machinery (`flow-common` design promotion and verification-driven implementation gate, `flow-retro`) is not restated here. The project `AGENTS.md` adds that repo’s floor (standing skills, how Prep is filled). The goal file vendors the **project + goal** tier of standing law for agent context, and references the **flow-* process tier** and design bodies by pointer — it never restates them.
 
 ## Required shape
 
@@ -61,7 +61,7 @@ Then construct the **funnel**, in this order:
 8. **Workflows** — one populated slot per design in (5) (template below). Inner loop and wrong-design exit are `flow-*`; this section only fills the slots.
 9. **AC coverage matrix** — admin-owned map of which rows are covered by which design(s) across which phase(s) (below). A row locks when all covering designs land.
 10. **Rulings in force** — dated one-liners, each with its design-file pointer (`2026-08-19 — editor is coded-against-schema → design/47 §3`). The ruling word itself, never the rationale.
-11. **Review outcome** — verdict + findings table (id, severity, item, disposition), one line each. Evidence lives in the worklog.
+11. **Verification outcome** — hands-on verification summary + findings table (id, severity, item, disposition), one line each. Evidence lives in the worklog.
 12. **Open threads** — what / who rules / blocks what, one line each. The next goal file seeds from here.
 13. **Worklog** — path pointer (section-anchored, e.g. `worklog/x.md §C1-receipt`).
 
@@ -117,13 +117,13 @@ Volatility rubric — mark generative if **any** is true:
 
 | State | Meaning | Set by |
 | --- | --- | --- |
-| `brief` | one-line purpose + design list only (names, scope, dependency pointer). No bodies, no grill, no impl. | manager |
-| `populated` | brief expanded to full design bodies, ready to flow through grill → impl. | manager |
+| `brief` | one-line purpose + design list only (names, scope, dependency pointer). No bodies, no promotion, no impl. | manager |
+| `populated` | brief expanded to full design bodies, ready to flow through `doc-verify` promotion → key-test-assisted impl. | manager |
 | `closed` | all designs in the phase landed; the phase's work is done. | manager |
 
-Owner: the **manager**, holding the supervisor/orchestrator duty — the seat that defines bounded workstreams and gates `reviewed`/`pending-retro`.
+Owner: the **manager**, holding the supervisor/orchestrator duty — the seat that defines bounded workstreams and gates `ready`/`pending-retro`.
 
-- `brief` → `populated` trigger: all **upstream generative deps** at their threshold — `landed` for outcome-volatile (V-realization), `reviewed` for content-volatile. Record which upstream stabilized, one line, in the worklog.
+- `brief` → `populated` trigger: all **upstream generative deps** at their threshold — `landed` for outcome-volatile (V-realization), `ready` (or historical `reviewed`) for content-volatile. Record which upstream stabilized, one line, in the worklog.
 - `populated` → `brief` reversion: replan after a breach or supersession. When a design turns out volatile late, escalate → replan the phase → move the design to a later phase, and revert the current phase to `brief` if its brief was built on a now-dead assumption. Volatility discovered late is a refinement, not a failure.
 
 Every transition is a dated worklog entry with the triggering evidence.
@@ -160,31 +160,28 @@ This is a **flow chart over process steps**, not a lifecycle state machine. The 
 
 | Node | Type | What it is |
 | --- | --- | --- |
-| **Prep** | action | read goals/root + Prep skills + this design's Covers path |
-| **Grill** | decision | independent review; angle batch runs here |
-| **Defend** | decision | adjudicate findings; fix accepted P1s (smallest correction) |
-| **Rematch** | action | P1-triggered re-review only |
-| **Implement** | decision | implementation gate (round budget, slices) |
-| **Verify** | action | fresh evidence for covered AC rows |
+| **Prep** | action | read goals/root + Prep skills + this design's Covers path and `## Verification` |
+| **Promote** | decision | run `doc-verify --profile promotion` (`draft` → `ready`) and clear project P0 contract |
+| **KeyTests** | action | translate `## Verification` directly into runnable key tests (red-first / seeded-defect witness) |
+| **Implement** | decision | implementation gate (round budget, slices driven by key tests) |
+| **Verify** | action | fresh hands-on evidence proving covered AC rows and `## Verification` |
 | **Retro** | action | closing pass; first-principles bottom line |
 
-Spine: `Prep → Grill → Defend → (Rematch?) → Implement → Verify → Retro`.
+Spine: `Prep → Promote → KeyTests → Implement → Verify → Retro`.
 
 **Edge labels** (the match condition):
 
 | Label | From | Routes to |
 | --- | --- | --- |
 | `PASS` | any decision | next spine step |
-| `NEEDS-FIX` | Grill | Defend |
-| `FAIL` | Grill (blocker) / Defend (wrong-scope) / Implement (design mismatch) | Defend / adjudication / appropriate loop |
-| `ESCALATE` | Defend / Verify / Implement | supervisor gate (re-warm + dispatch decision) |
+| `FAIL` | Promote (`doc-verify` / P0 error) / Implement (design mismatch) | remediate design or appropriate loop |
+| `ESCALATE` | Verify / Implement | manager gate (re-warm + dispatch decision) |
 | `ROUTE: BREAKOUT` | Implement / Retro (verdict 4) | `flow-common` breakout adjudication |
 | `ROUTE: BACK` | Retro (verdict 3) | Implement; counts one round; Retro re-closes |
 | `ROUTE: SUPERSEDE` | Implement / retro | new `design/NN`; old file notes `Superseded by:` |
-| `ROUTE: DEFER` | Defend | named-missing-evidence decision; a P1 defer blocks the gate |
 | `SKIP` | any | step omitted; one-line reason in worklog |
 
-**Status mapping** (flow exits → lifecycle table): Grill pass → `reviewed`; Implement pass → `pending-retro`; Retro pass (verdict 1 or 2) → `landed`; Retro `ROUTE: BACK` keeps `pending-retro`; BREAKOUT revert → `draft`; SUPERSEDE keeps last status + `Superseded by:`. **`FAIL` never sets a status** — it routes to adjudication, still inside `draft`.
+**Status mapping** (flow exits → lifecycle table): Promote pass → `ready` (historical `reviewed`); Implement/Verify pass → `pending-retro`; Retro pass (verdict 1 or 2) → `landed`; Retro `ROUTE: BACK` keeps `pending-retro`; BREAKOUT revert → `draft`; SUPERSEDE keeps last status + `Superseded by:`. **`FAIL` never sets a status** — it routes to remediation, still inside `draft`.
 
 **Hooks** are typed slots on an edge: `[+step]` injection or `[-step]` skip, annotated with the goal/scope reason. This is where "process is recommendation" becomes structural.
 
@@ -195,26 +192,26 @@ The copyable full-document template (with the phase-DAG mermaid, presets, and ev
 ## Per-design workflow slot
 
 ```markdown
-### design/NN-<topic> — <draft|reviewed|pending-retro|landed|superseded>
+### design/NN-<topic> — <draft|ready|pending-retro|landed|superseded>
 - **Admin source:** `goals/<this-file>.md`
 - **Covers:** R# (path: A# → R# when an addition is live)
 - **Scope:** core-schema | module:<name> | ui-ux | <named> | design-time (not an impl scope)
 - **Depends on:** design/MM | none
 - **Test tier:** focused | full | milestone-e2e | none; reason
-- **Review handoff:** `<receipt path> §Review handoff — <topic>`
-- **Loop:** `flow-grill-review` → `flow:impl` (`flow-common`) → `flow-retro`
+- **Verification evidence:** `<receipt or worklog path>`
+- **Loop:** `doc-verify` (`--profile promotion`) → `flow:impl` (`flow-common`: `## Verification` → key tests) → `flow-retro`
 - **Gate:** AC check along **Covers** to the anchored root; a green design that does not move those rows is not done
 - **Exit:** impl-loop breakout → `flow-common` breakout adjudication (architecture, upward, root unchanged, status revert of impacted files). Proved wrong machine → supersede this file, do not revert it.
 ```
 
-Populate one slot per design in (5). Do not paste grill transcripts, round ledgers, or role manuals here. **The status word's one canonical home is this per-design line** (or its Workstream line); it is never duplicated into the Design-files index.
+Populate one slot per design in (5). Do not paste round ledgers or role manuals here. **The status word's one canonical home is this per-design line** (or its Workstream line); it is never duplicated into the Design-files index.
 
 The workflow slot carries only the pre-work **Test tier** and the pointer to the
-durable post-work review handoff. The handoff itself lives in the receipt path
-selected by the project, in the section named by `flow-common`; do not copy
-changing revisions, trees, or report counts into the goal file. A project with
-no durable receipt surface names the absence rather than inventing a worklog
-path.
+durable post-work verification evidence. The evidence itself lives in the
+receipt or worklog path selected by the project, in the format named by
+`flow-common`; do not copy changing revisions, trees, or report counts into the
+goal file. A project with no durable receipt surface records it in the design's
+worklog (`worklog/NN-<same-topic>.md`).
 
 ## AC coverage matrix
 

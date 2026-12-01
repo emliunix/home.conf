@@ -43,12 +43,11 @@ goal file; one-shot task briefs are temporary and must not be committed.
 
 ## Design doc expectations
 
-Sections that keep `flow-grill-review` / `flow-retro` usable:
+Sections that keep `flow-common` / `flow-retro` usable:
 
-- Goal / Scope / Verification criteria / Key decisions
-- Review log / revision history (from the grill)
-- Retrospective with Keep / Problems / Lessons / Design revisions
-- Explicit `Status: draft` or `Status: landed`
+- Problem statement / Scope / Rationale / Verification (translatable into key tests) / Goal
+- Retrospective with First-principles bottom line (in `worklog/NN-<topic>.md`)
+- Explicit `Status: draft`, `ready`, `pending-retro`, or `landed`
 
 When a later design supersedes an earlier one, say so at the top of the new doc
 and point implementers at the canonical file only. One normative home per topic

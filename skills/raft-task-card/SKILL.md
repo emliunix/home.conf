@@ -149,8 +149,10 @@ and then give the reviewer the information needed to act without
 reconstructing the work. The handoff includes the object (`base → tip`, tree),
 artifact/report path, resolvable identity (`rev:path`), evidence class, selected
 check and result with population or scope, seeded-red/clean-green proof,
-evidence bound, residual or decision needed, and the reviewer's expected
-action. Use the `## Review handoff — <topic>` shape defined by `flow-common`.
+evidence bound, residual or decision needed, and the expected action. Use
+`## Review handoff — <topic>` for PR review receipts (`doc-verify:receipt`), or
+the `flow-common` Verification evidence format for design-backed `flow:impl`
+slices.
 
 ## Raft command sequence
 

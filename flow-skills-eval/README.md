@@ -3,8 +3,8 @@
 A Vite+ + Vieval evaluation project for the three `flow-*` skills in the parent
 `home.conf/skills` directory:
 
-- `flow-common` — lifecycle, roles, and implementation gate
-- `flow-grill-review` — independent review gate
+- `flow-common` — lifecycle (`draft` → `ready` → `pending-retro` → `landed`), `doc-verify` promotion gate, roles, and verification-to-key-tests implementation gate
+- `flow-grill-review` — retired as a mandatory gate (redirecting to `doc-verify` + design `## Verification` → key tests)
 - `flow-retro` — evidence-backed loop closing
 
 ## Design

@@ -218,7 +218,7 @@ Shipped in `doc-verify/lib/`, versioned with the engine and read from its instal
 | --- | --- |
 | `doc-verify:references` | `references-resolve` (error): every Markdown link that is not a URL resolves; `paths-resolve` (warning): every backtick repository path resolves. No judge |
 | `doc-verify:artifact` | extends references: a status word in `$statuses` and a `## Goal` section; defines the `purpose` oracle |
-| `doc-verify:design` | extends artifact: `## Status` holding one of draft, reviewed, pending-retro, landed; on promotion, a verification section whose claims name a failing check, a decision section, and an altitude warning |
+| `doc-verify:design` | extends artifact: `## Status` holding one of draft, ready, reviewed, pending-retro, landed; on promotion, a verification section whose claims name a failing check, a decision section, and an altitude warning |
 | `doc-verify:goal` | extends artifact: OPEN, BLOCKED or CLOSED-GREEN; the anchored root, Design files, Workstreams, AC coverage and Worklog sections; on promotion, coverage of every root requirement |
 
 Reference facts (added 2026-10-05; path rules revised the same day). For each document

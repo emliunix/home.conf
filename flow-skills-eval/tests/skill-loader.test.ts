@@ -28,6 +28,6 @@ describe("flow skill loader", () => {
     const [skill] = await loadSkillDocuments(["flow-grill-review"]);
 
     expect(skill?.content).not.toContain("\r");
-    expect(skill?.content).toContain("reviewer");
+    expect(skill?.content).toContain("retired from the standard flow lifecycle");
   });
 });

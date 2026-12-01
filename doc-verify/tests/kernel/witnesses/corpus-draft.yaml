@@ -141,7 +141,7 @@ steps:
             design-has-rationale:
               - D: design/01-goal-file-workstreams-phases.md
                 status: satisfied
-            design-has-review:
+            design-has-scope:
               - D: design/01-goal-file-workstreams-phases.md
                 status: satisfied
             design-has-status-section:
@@ -436,7 +436,7 @@ steps:
             design-has-rationale:
               - D: design/02-programmatic-document-contract-verification.md
                 status: satisfied
-            design-has-review:
+            design-has-scope:
               - D: design/02-programmatic-document-contract-verification.md
                 status: satisfied
             design-has-status-section:
@@ -681,7 +681,7 @@ steps:
             design-has-rationale:
               - D: design/03-companion-driven-document-verification.md
                 status: satisfied
-            design-has-review:
+            design-has-scope:
               - D: design/03-companion-driven-document-verification.md
                 status: satisfied
             design-has-status-section:
@@ -906,7 +906,7 @@ steps:
             design-has-rationale:
               - D: design/04-modular-verification-language.md
                 status: satisfied
-            design-has-review:
+            design-has-scope:
               - D: design/04-modular-verification-language.md
                 status: satisfied
             design-has-status-section:
@@ -1162,7 +1162,7 @@ steps:
             design-has-rationale:
               - D: design/05-trusted-kernel-redesign.md
                 status: satisfied
-            design-has-review:
+            design-has-scope:
               - D: design/05-trusted-kernel-redesign.md
                 status: satisfied
             design-has-status-section:

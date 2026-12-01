@@ -1,7 +1,7 @@
-# home.conf's follow-up file contract: the `draft-followup` shape `flow-grill-review` §3 defines
-# for review sweeps and `flow-retro` §4 verdict 2 writes. Units of findings, no three heads, no
+# home.conf's follow-up file contract: the `draft-followup` shape `flow-common` defines
+# and `flow-retro` §4 verdict 2 writes. Units of findings, no three heads, no
 # obligation until picked up, so none of home.design's head constraints apply. What is checked:
-# the one status word, and that every reference resolves (the back-pointer to the review or
+# the one status word, and that every reference resolves (the back-pointer to the
 # retro entry included). Selected by the `-followup.md` name (design/00-design-file-guide.md).
 schema_version: 2
 kind: verification-module

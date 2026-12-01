@@ -51,14 +51,14 @@ exports. A helper that only its own package imports stays inside its owner's
 module.
 
 **Order: design → module docs → code.** A design names, in its Scope, the module
-documents it changes. Those documents are updated from the reviewed design before
-the implementing code is dispatched, and the closing retro checks them against
-what was built.
+documents it changes. `doc-verify` enforces that Scope names them on promotion,
+those documents are updated from the ready design before the implementing code is
+dispatched, and the closing retro checks them against what was built.
 
 **Two routes.**
 - **Design-backed:** the change alters a package's contract, model or claimed
-  properties. It needs a design, and the flow gates check the documents
-  (`flow-grill-review` Draft contract, `flow-common` implementation gate,
+  properties. It needs a design, and the doc-verify + flow gates check the
+  documents (`doc-verify/modules/design.yaml`, `flow-common` implementation gate,
   `flow-retro` closing pass).
 - **No design:** the change alters none of them. This is `raft-task-card`'s
   small-task test; a change that fails it is not small.

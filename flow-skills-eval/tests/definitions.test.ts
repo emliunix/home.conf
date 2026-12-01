@@ -19,7 +19,7 @@ import {
  * tuple needs a row here before it can enter the corpus.
  */
 const CONSISTENT_TUPLES: Readonly<Record<string, string>> = Object.freeze({
-  "set_status,reviewed,design_body,false": "the status line is in the design",
+  "set_status,ready,design_body,false": "the status line is in the design",
   "set_status,pending-retro,design_body,false": "the status line is in the design",
   "set_status,landed,design_body,false": "the status line is in the design",
   "set_status,draft-followup,followup_design_file,false":
@@ -31,7 +31,6 @@ const CONSISTENT_TUPLES: Readonly<Record<string, string>> = Object.freeze({
   "remediate,unchanged,design_body,false": "the correction is in the design text",
   "remediate,unchanged,worklog,false": "the correction is recorded in the worklog",
   "open_new_design,unchanged,new_design_file,true": "the content goes to a new `draft` design",
-  "reject_finding,unchanged,worklog,false": "the reason is recorded in the worklog",
   "remediate,unchanged,module_docs,false": "the correction is in a package's module documents",
 });
 

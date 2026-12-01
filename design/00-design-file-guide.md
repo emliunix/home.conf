@@ -2,7 +2,7 @@
 
 This file documents the naming contract for the numbered design files in this
 folder, and disambiguates them from the `ref-` reference guides beside them and
-the goal files in `goals/` that the flow skills reference (`flow-grill-review`,
+the goal files in `goals/` that the flow skills reference (`flow-common`,
 `flow-retro`). That is the sole purpose of this file — it is a reference, not a
 design.
 
@@ -26,7 +26,7 @@ Alongside the numbered `design/NN-<topic>.md` set, two other names are
 recognized:
 
 - **`ref-`** — durable reference/guide material that owns principles or rules
-  and is not itself gated through the grill → impl → retro loop. Precedent:
+  and is not itself gated through the doc-verify → impl → retro loop. Precedent:
   `flow-skills-eval/design/ref-eval-design-guide.md`. A `ref-` file is not a
   lifecycle design; it does not carry a `Status:`, is not registered in a goal
   file's Design-files index, and is not covers-mapped to root rows.
@@ -34,11 +34,11 @@ recognized:
 - **`goals/NN-<topic>.md`** — goal files live in `goals/`, in this exact
   `NN-<topic>.md` form. Per the `goal-file` skill they are the administrative
   source for a sprint (frozen root + funnel), not designs: no lifecycle
-  `Status:`, no grill → impl → retro. Design numbers never refer to them.
+  `Status:`, no doc-verify → impl → retro. Design numbers never refer to them.
 
 - **`design/NN-<topic>-followup.md`** — a follow-up file (`Status: draft-followup`):
-  a review sweep's or a retro's further findings, grouped into units
-  (`flow-grill-review` §3, `flow-retro` §4 verdict 2). It takes the next free
+  a retro's further findings, grouped into units (`flow-common` Follow-up file
+  shape, `flow-retro` §4 verdict 2). It takes the next free
   number like a design, but it is not a lifecycle design: no three heads, no
   obligation until a unit is picked up as a new design. The `-followup` suffix is
   how the document gate tells it apart (`doc-verify/modules/design-followup.yaml`),
@@ -54,6 +54,6 @@ deviation in the worklog.
 
 ## Status
 
-This file is a reference, not a design: it never passes through the grill /
+This file is a reference, not a design: it never passes through the doc-verify /
 impl / retro loop, carries no `Status:` lifecycle word, and is not registered
 in any goal file.
