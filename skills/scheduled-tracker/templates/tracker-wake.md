@@ -24,6 +24,10 @@ Where a sentence is specific to Raft's card board it says so.
 5. **Process defect review — the re-derivation cost.** How much of the effort went into repairing
    the instruments that check the work, rather than the work? A rising ratio with moving results is
    a process improving itself; a rising ratio with static results is the same work rediscovered.
+   Read the project's `design/00-design-file-guide.md` (or its named equivalent) at the evidence tip
+   and compare its review types, routing thresholds and small-change exception with the work items
+   currently on the board. A guide change under review, a board row using an older review route, or
+   a small change wrongly entered into a goal file is a finding with an owner and next action.
 
 ## Project frame before the table
 

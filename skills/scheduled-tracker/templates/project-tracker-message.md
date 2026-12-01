@@ -21,6 +21,25 @@ Evidence that closes it: <observable result, command, or artifact>
         worktrees: <path @ branch> · shared checkout: <branch, behind N, dirty N>
         local-only: <SHA and what it is, or none>
 gate:   <running: which gate and whose push | idle>
+perm:   <repo>: local <go | ask> · prod <go | ask> (<lift condition>)
+        since <message-id>[, <message-id>...]
+```
+
+`perm` is a state read this pass, not a workstream. Use `go` only when the
+current directive says no further permission is needed, and `ask` when an
+action-specific permission is still required. Name the latest message ids
+that establish the state; a permission line without provenance is
+indistinguishable from a stale one.
+
+If production permission auto-lifts from local evidence, name the evidence
+layer and use **results available** rather than an unqualified **pass**. A
+local mechanism, a real provider, and a real provider template are different
+claims. Record the lift as subject to peer election when that is the condition:
+
+```text
+perm:   agent-substrate: local go · prod go (auto-lift after local E2E
+        evidence is available at the named real-boundary layer; subject to peer
+        election)   since e46bad56 / 0852ef2b / 976102b7
 ```
 
 **Workstreams** (one row per workstream; cards are evidence under a workstream, not tracker rows)
