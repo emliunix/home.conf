@@ -34,7 +34,11 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
+  statSync,
+  utimesSync,
+  readFileSync,
   writeFileSync,
   chmodSync,
 } from "node:fs";
@@ -80,13 +84,38 @@ function buildCli(root) {
   return runNpm(root, ["run", "--silent", "build"]);
 }
 
+function newestMtime(root) {
+  if (!statSync(root).isDirectory()) return statSync(root).mtimeMs;
+  let newest = 0;
+  const visit = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else newest = Math.max(newest, statSync(path).mtimeMs);
+    }
+  };
+  visit(root);
+  return newest;
+}
+
+function cliIsStale(root, cli) {
+  const cliMtime = statSync(cli).mtimeMs;
+  const inputs = [
+    join(root, "doc-verify", "src"),
+    join(root, "package.json"),
+    join(root, "doc-verify", "tsconfig.json"),
+    join(root, "doc-verify", "tsconfig.build.json"),
+  ];
+  return inputs.some((input) => existsSync(input) && newestMtime(input) > cliMtime);
+}
+
 /**
  * @param {string} root
  * @param {{ autoBuild?: boolean, autoSetup?: boolean }} [opts]
  */
 function ensureCli(root, { autoBuild = true, autoSetup = false } = {}) {
   const cli = cliPath(root);
-  if (existsSync(cli)) return { ok: true, cli };
+  if (existsSync(cli) && (!autoSetup || !cliIsStale(root, cli))) return { ok: true, cli };
 
   if (!hasNodeModules(root)) {
     if (!autoSetup) {
@@ -106,7 +135,7 @@ function ensureCli(root, { autoBuild = true, autoSetup = false } = {}) {
     }
   }
 
-  if (existsSync(cli)) return { ok: true, cli };
+  if (existsSync(cli) && (!autoSetup || !cliIsStale(root, cli))) return { ok: true, cli };
 
   if (!autoBuild && !autoSetup) {
     return {
@@ -457,6 +486,38 @@ function selfTest() {
         stage: "pre-push",
       });
       if (code !== 2) failures.push(`arm K: NEEDS-REVIEW at pre-push must exit 2, got ${code}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // Arm L: --auto-setup rebuilds an existing CLI when source or build inputs are newer.
+  {
+    const dir = mkdtempSync(join(tmpdir(), "doc-contracts-stale-"));
+    try {
+      const src = join(dir, "doc-verify", "src");
+      const dist = join(dir, "doc-verify", "dist");
+      mkdirSync(src, { recursive: true });
+      mkdirSync(dist, { recursive: true });
+      mkdirSync(join(dir, "node_modules"), { recursive: true });
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({
+          name: "fixture-stale",
+          private: true,
+          scripts: { build: "node -e \"require('fs').writeFileSync('doc-verify/dist/cli.js', 'rebuilt')\"" },
+        }, null, 2),
+      );
+      writeFileSync(join(src, "changed.ts"), "export const changed = true;\\n");
+      writeFileSync(join(dist, "cli.js"), "stale");
+      const old = new Date(Date.now() - 60_000);
+      const fresh = new Date(Date.now());
+      utimesSync(join(dist, "cli.js"), old, old);
+      utimesSync(join(src, "changed.ts"), fresh, fresh);
+      const ensured = ensureCli(dir, { autoBuild: true, autoSetup: true });
+      if (!ensured.ok || readFileSync(join(dist, "cli.js"), "utf8") !== "rebuilt") {
+        failures.push(`arm L: stale CLI was not rebuilt, got ${JSON.stringify(ensured)}`);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
