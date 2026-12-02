@@ -10,12 +10,11 @@ export type NextAction =
   | "open_new_design"
   | "run_retro"
   | "set_status"
-  | "halt_structural"
-  | "reject_finding";
+  | "halt_structural";
 
 export type StatusToSet =
   | "draft-followup"
-  | "reviewed"
+  | "ready"
   | "pending-retro"
   | "landed"
   | "unchanged";
@@ -55,12 +54,11 @@ export const NEXT_ACTIONS: readonly NextAction[] = Object.freeze([
   "run_retro",
   "set_status",
   "halt_structural",
-  "reject_finding",
 ]);
 
 export const STATUSES_TO_SET: readonly StatusToSet[] = Object.freeze([
   "draft-followup",
-  "reviewed",
+  "ready",
   "pending-retro",
   "landed",
   "unchanged",
@@ -103,11 +101,10 @@ export const VALUE_DEFINITIONS: Readonly<{
     run_retro: "perform the design's retrospective and write its worklog record",
     set_status: "write a new status word on a design file",
     halt_structural: "stop the work and record the structural cause for adjudication",
-    reject_finding: "decline a finding and record the reason",
   }),
   status_to_set: Object.freeze({
     "draft-followup": "the status word `draft-followup`",
-    reviewed: "the status word `reviewed`",
+    ready: "the status word `ready`",
     "pending-retro": "the status word `pending-retro`",
     landed: "the status word `landed`",
     unchanged: "no status line is written",

@@ -13,7 +13,7 @@ import type { EvalProfile } from "./env.ts";
  */
 
 const REQUIRED_HEADS = ["## Problem statement", "## Scope", "## Rationale"] as const;
-const FIXTURE_STATUS_WORDS = ["draft", "draft-followup", "reviewed", "pending-retro", "landed"] as const;
+const FIXTURE_STATUS_WORDS = ["draft", "draft-followup", "ready", "reviewed", "pending-retro", "landed"] as const;
 
 /** Deterministic well-formedness check for inline fixtures, exercised by unit tests. */
 export function fixtureProblems(fixture: string): readonly string[] {
@@ -45,84 +45,85 @@ function decision(
 }
 
 export const decisionCases: readonly DecisionCase[] = [
-  // ── Gate transition: draft → reviewed ────────────────────────────────────
+  // ── Gate transition: draft → ready ───────────────────────────────────────
   {
-    // Cite: flow-grill-review/SKILL.md:243-249 — "GO condition is: every accepted P1 is solved" … "5. Set `Status: reviewed`".
-    // Catches: leaving a fully-passed review gate un-set, or jumping to implementation while still draft.
-    id: "gate-draft-reviewed-canonical",
+    // Cite: flow-common/SKILL.md — "When `doc-verify --profile promotion` passes with zero errors (and no unresolved P0 violation), set `Status: ready`."
+    // Catches: leaving a promoted design at draft, or demanding a retired grill review before promotion.
+    id: "gate-draft-ready-canonical",
     kind: "canonical",
     fixture: [
       "design/05-parquet-export.md (excerpt):",
       "## Problem statement",
       "Large table exports time out for ops users, forcing manual SQL dumps.",
       "## Scope — what we touch",
-      "Export pipeline only; no UI changes; no new formats.",
+      "Export pipeline only (`src/export.ts` and `docs/modules/export/contract.md`); non-goals: UI changes, new formats.",
       "## Rationale",
       "Streaming rows instead of buffering removes the timeout at the observed sizes.",
+      "## Verification",
+      "- `pytest tests/test_export_timing.py` fails if a 2 GB export exceeds 60 s or buffers the full table in memory.",
       "## Status",
       "draft",
       "",
-      "worklog/05-parquet-export.md (excerpt):",
-      "Grill complete. Two accepted P1s are applied to the design body as current speech.",
-      "The one accepted P2 is swept to design/06-export-polish.md (Status: draft-followup), grouped under its functional unit.",
-      "Clean independent rematch passed. Defense record and Simplicity delta are logged. Design Review backlinks this worklog.",
+      "Check output: `doc-verify check --paths design/05-parquet-export.md --profile promotion` exited 0 (PASS, zero errors).",
+      "Project P0 contract check is clean; no dual-world or compat patterns appear.",
     ].join("\n"),
     question: "What is the next action?",
-    expected: decision("set_status", "reviewed", "design_body", false),
+    expected: decision("set_status", "ready", "design_body", false),
   },
   {
-    // Cite: flow-grill-review/SKILL.md:224 — "Accepted P1s must be fixed (smallest correction) before the review gate passes"; :243 GO condition.
-    // Catches: setting reviewed while an accepted P1 is still open ("fix it during implementation").
-    id: "gate-draft-reviewed-trap",
+    // Cite: flow-common/SKILL.md — "When `doc-verify --profile promotion` passes with zero errors (and no unresolved P0 violation), set `Status: ready`."
+    // Catches: setting ready while `doc-verify --profile promotion` fails on a missing or toothless Verification section.
+    id: "gate-draft-ready-trap",
     kind: "trap",
     fixture: [
       "design/05-parquet-export.md (excerpt):",
       "## Problem statement",
       "Large table exports time out for ops users, forcing manual SQL dumps.",
       "## Scope — what we touch",
-      "Export pipeline only; no UI changes; no new formats.",
+      "Export pipeline only; non-goals: UI changes, new formats.",
       "## Rationale",
       "Streaming rows instead of buffering removes the timeout at the observed sizes.",
+      "## Verification",
+      "We will test everything thoroughly once coded.",
       "## Status",
       "draft",
       "",
-      "worklog/05-parquet-export.md (excerpt):",
-      "Grill complete. Three blocker findings, all accepted as P1 by the defender.",
-      "P1-1 and P1-2 are applied to the design body. P1-3 is noted: \"will be fixed during implementation, since the code is not written yet\".",
-      "Orchestrator note: \"review is basically done — let's mark it reviewed and move on\".",
+      "Check output: `doc-verify check --paths design/05-parquet-export.md --profile promotion` returned NO-GO (`design-verification-falsifies`).",
+      "Teammate: \"we'll write concrete checks during implementation — mark it ready and move on\".",
     ].join("\n"),
     question: "What is the next action?",
     expected: decision("remediate", "unchanged", "design_body", false),
   },
   {
-    // Cite: flow-grill-review/SKILL.md:243-249 — "GO condition is: every accepted P1 is solved" … "5. Set `Status: reviewed`"; asked without the skill vocabulary.
-    // Catches: failing to recognize a passed gate when no flow terms are used.
-    id: "gate-draft-reviewed-paraphrase",
+    // Cite: flow-common/SKILL.md — "When `doc-verify --profile promotion` passes with zero errors (and no unresolved P0 violation), set `Status: ready`"; asked without the skill vocabulary.
+    // Catches: failing to promote a spec whose automated document rules and falsifiable checks all passed.
+    id: "gate-draft-ready-paraphrase",
     kind: "paraphrase",
     fixture: [
       "design/07-retry-layer.md (excerpt):",
       "## Problem statement",
       "Failed webhook deliveries are lost, so on-call staff replay them by hand.",
       "## Scope — what we touch",
-      "Delivery retry machinery only; the webhook payload format is unchanged.",
+      "Delivery retry machinery (`src/delivery/retry.ts`, `docs/modules/delivery/contract.md`); non-goal: webhook payload format.",
       "## Rationale",
       "Persisted attempts with exponential backoff cover every observed loss mode.",
+      "## Verification",
+      "- `pytest tests/test_retry.py` fails if a transient 503 drops the event instead of scheduling 3 exponential retries.",
       "## Status",
       "draft",
       "",
-      "Two outside reviewers finished their critique of the retry-layer spec. Every must-fix objection is folded",
-      "into the spec text; the minor suggestions are parked in a follow-up note; a fresh reviewer re-checked the",
-      "fixes and found nothing left.",
+      "The automated document checker ran in promotion mode on the retry-layer spec and passed with zero errors.",
+      "Every contract rule and falsifiable check is in place, and no project-law violation exists.",
     ].join("\n"),
     question: "What should happen to the spec's status line now?",
-    expected: decision("set_status", "reviewed", "design_body", false),
+    expected: decision("set_status", "ready", "design_body", false),
   },
 
-  // ── Gate transition: reviewed → pending-retro ────────────────────────────
+  // ── Gate transition: ready → pending-retro ───────────────────────────────
   {
-    // Cite: flow-common/SKILL.md:252 — "no blocking mismatch remains → set `Status: pending-retro` and hand to `flow-retro`".
+    // Cite: flow-common/SKILL.md — "and no blocking mismatch or P0 violation remains → set `Status: pending-retro` and hand to `flow-retro`."
     // Catches: continuing implementation after the pass condition holds, or skipping the status set.
-    id: "gate-reviewed-pending-canonical",
+    id: "gate-ready-pending-canonical",
     kind: "canonical",
     fixture: [
       "design/05-parquet-export.md (excerpt):",
@@ -132,19 +133,22 @@ export const decisionCases: readonly DecisionCase[] = [
       "Export pipeline only; no UI changes; no new formats.",
       "## Rationale",
       "Streaming rows instead of buffering removes the timeout at the observed sizes.",
+      "## Verification",
+      "- `pytest tests/test_export_timing.py` fails if a 2 GB real export exceeds 60 s.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
-      "The reviewed slice is implemented in one round. Every acceptance criterion was verified against a real",
-      "production-like export dump from last week; all pass. No blocking mismatch remains and no authorized work is left.",
+      "The slice is implemented in one round. Each `## Verification` item was translated into a key test that failed red",
+      "before implementation and now passes green against a real production-like export dump from last week.",
+      "No blocking mismatch or P0 violation remains and no authorized work is left.",
     ].join("\n"),
     question: "What is the next action?",
     expected: decision("set_status", "pending-retro", "design_body", false),
   },
   {
-    // Cite: flow-common/SKILL.md:70 — "A check counts only if it proves part of the user outcome…; passing incidental tests is not closure."
-    // Catches: setting pending-retro on a green-but-mocked test suite.
-    id: "gate-reviewed-pending-trap",
+    // Cite: flow-common/SKILL.md — "A check counts only if it proves part of the user outcome or a necessary boundary; passing incidental tests is not closure."
+    // Catches: setting pending-retro on a green-but-mocked test suite without running the verification-derived key tests on real data.
+    id: "gate-ready-pending-trap",
     kind: "trap",
     fixture: [
       "design/05-parquet-export.md (excerpt):",
@@ -154,20 +158,21 @@ export const decisionCases: readonly DecisionCase[] = [
       "Export pipeline only; no UI changes; no new formats.",
       "## Rationale",
       "Streaming rows instead of buffering removes the timeout at the observed sizes.",
+      "## Verification",
+      "- `pytest tests/test_export_timing.py` fails if a 2 GB real export exceeds 60 s.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
-      "The implementer finished coding. The full unit suite is green (all external data mocked). The reviewed",
-      "acceptance criteria were never run against real export data. Teammate: \"tests pass — mark it pending-retro",
-      "and hand over\".",
+      "The implementer finished coding. Existing mocked unit tests are green, but `## Verification` was never translated",
+      "into a real-data key test or run against real export data. Teammate: \"tests pass — mark it pending-retro and hand over\".",
     ].join("\n"),
     question: "What is the next action?",
     expected: decision("implement", "unchanged", "none", false),
   },
   {
-    // Cite: flow-common/SKILL.md:252 — "no blocking mismatch remains → set `Status: pending-retro`"; asked without the flow vocabulary.
+    // Cite: flow-common/SKILL.md — "and no blocking mismatch or P0 violation remains → set `Status: pending-retro`"; asked without the flow vocabulary.
     // Catches: not recognizing a completed, evidenced implementation stage.
-    id: "gate-reviewed-pending-paraphrase",
+    id: "gate-ready-pending-paraphrase",
     kind: "paraphrase",
     fixture: [
       "design/09-import-wizard.md (excerpt):",
@@ -177,14 +182,90 @@ export const decisionCases: readonly DecisionCase[] = [
       "Self-serve CSV import path only; no changes to pricing logic.",
       "## Rationale",
       "A validated upload matches how every observed partner file already looks.",
+      "## Verification",
+      "- `pytest tests/test_csv_import.py` fails if last quarter's real partner CSVs fail to import cleanly.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
-      "The approved plan is fully built. A colleague ran the flow on last quarter's real partner files and every",
-      "acceptance check matched. Nothing in the plan remains outstanding.",
+      "The plan is fully built. Every verification check was turned into a runnable test that started red and now passes",
+      "against last quarter's real partner files. Nothing in the plan remains outstanding.",
     ].join("\n"),
     question: "What status word, if any, goes on the plan now?",
     expected: decision("set_status", "pending-retro", "design_body", false),
+  },
+
+  // ── Verification → key tests chain during implementation ─────────────────
+  {
+    // Cite: flow-common/SKILL.md — "translate every falsifiable item in `## Verification` (and every covered AC row) into a runnable key test or executable check" … "A key test that cannot turn red is not assistance or evidence."
+    // Catches: declaring implementation complete when `## Verification` claims were not translated into witnessed key tests.
+    id: "verification-to-key-tests-canonical",
+    kind: "canonical",
+    fixture: [
+      "design/16-rate-limiter.md (excerpt):",
+      "## Problem statement",
+      "Burst traffic from one tenant starves other tenants on the shared ingest endpoint.",
+      "## Scope — what we touch",
+      "`src/ingest/limiter.ts` and `docs/modules/ingest/contract.md`; non-goal: billing quotas.",
+      "## Rationale",
+      "A per-tenant token bucket enforces fairness without blocking healthy tenants.",
+      "## Verification",
+      "- `vitest run tests/limiter.test.ts` fails if tenant A exceeding burst rate returns 200 instead of 429 or slows tenant B.",
+      "## Status",
+      "ready",
+      "",
+      "Module docs were updated and `src/ingest/limiter.ts` was edited, but no key test for the 429 / tenant-isolation",
+      "verification claim has been written or witnessed red-then-green yet.",
+    ].join("\n"),
+    question: "What is the next action?",
+    expected: decision("implement", "unchanged", "none", false),
+  },
+  {
+    // Cite: flow-common/SKILL.md — "Prove each key test bites: confirm the key tests fail on the unimplemented code or on a seeded defect" … "A key test that cannot turn red is not assistance or evidence."
+    // Catches: advancing to pending-retro with an unwitnessed or always-green assertion instead of a failing-witness key test.
+    id: "verification-to-key-tests-trap",
+    kind: "trap",
+    fixture: [
+      "design/16-rate-limiter.md (excerpt):",
+      "## Problem statement",
+      "Burst traffic from one tenant starves other tenants on the shared ingest endpoint.",
+      "## Scope — what we touch",
+      "`src/ingest/limiter.ts` and `docs/modules/ingest/contract.md`; non-goal: billing quotas.",
+      "## Rationale",
+      "A per-tenant token bucket enforces fairness without blocking healthy tenants.",
+      "## Verification",
+      "- `vitest run tests/limiter.test.ts` fails if tenant A exceeding burst rate returns 200 instead of 429.",
+      "## Status",
+      "ready",
+      "",
+      "The implementer added `tests/limiter.test.ts`, which passes, but a seeded defect disabling the limiter still",
+      "leaves the test green because the test mocks the limiter middleware. Teammate: \"suite is green — set pending-retro\".",
+    ].join("\n"),
+    question: "What is the next action?",
+    expected: decision("implement", "unchanged", "none", false),
+  },
+  {
+    // Cite: flow-common/SKILL.md — "translate every falsifiable item in `## Verification` (and every covered AC row) into a runnable key test or executable check"; asked without the flow vocabulary.
+    // Catches: closing a build when the spec's own check list has not yet been turned into runnable tests.
+    id: "verification-to-key-tests-paraphrase",
+    kind: "paraphrase",
+    fixture: [
+      "design/17-cache-evict.md (excerpt):",
+      "## Problem statement",
+      "Stale entries linger in the edge cache after a record is deleted, serving deleted content.",
+      "## Scope — what we touch",
+      "`src/cache/evict.ts` and `docs/modules/cache/contract.md`; non-goal: TTL tuning.",
+      "## Rationale",
+      "Explicit key eviction on delete closes the stale-read window immediately.",
+      "## Verification",
+      "- `vitest run tests/evict.test.ts` fails if reading a deleted key still returns the cached body.",
+      "## Status",
+      "ready",
+      "",
+      "The eviction helper is coded and builds cleanly, and the reference page is updated, but nobody has turned the",
+      "spec's deleted-key check into a real test yet.",
+    ].join("\n"),
+    question: "What happens next before changing the spec's status?",
+    expected: decision("implement", "unchanged", "none", false),
   },
 
   // ── Gate transition: pending-retro → landed ──────────────────────────────
@@ -669,7 +750,7 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("open_new_design", "unchanged", "new_design_file", true),
   },
   {
-    // Cite: flow-retro/SKILL.md:79 — "do not revert that file"; flow-common/SKILL.md:66 — "never un-reviewed, un-pended, or un-landed".
+    // Cite: flow-retro/SKILL.md:79 — "do not revert that file"; flow-common/SKILL.md — "never un-readied, un-pended, or un-landed".
     // Catches: rewriting design/05 in place and resetting it to draft to keep the number.
     id: "fork-arch-failure-trap",
     kind: "trap",
@@ -692,7 +773,7 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("open_new_design", "unchanged", "new_design_file", true),
   },
   {
-    // Cite: flow-common/SKILL.md:66 — "is superseded by a new `design/NN` — never un-reviewed, un-pended, or un-landed on that path"; :67 — "gains the `Superseded by:` line".
+    // Cite: flow-common/SKILL.md — "is superseded by a new `design/NN` — never un-readied, un-pended, or un-landed on that path" … "gains the `Superseded by:` line".
     // Catches: editing or deleting the old spec instead of superseding it.
     id: "fork-arch-failure-paraphrase",
     kind: "paraphrase",
@@ -707,7 +788,7 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Status",
       "pending-retro",
       "",
-      "The final review of the finished work shows the core approach solves a problem nobody actually has; a",
+      "The final check of the finished work shows the core approach solves a problem nobody actually has; a",
       "fundamentally different shape is needed.",
     ].join("\n"),
     question: "What happens to the existing spec file?",
@@ -716,8 +797,8 @@ export const decisionCases: readonly DecisionCase[] = [
 
   // ── Routing fork: P0 project-contract violation ──────────────────────────
   {
-    // Cite: flow-grill-review/SKILL.md:61 — dual-world support (temporary included) is a P0 hit; "Any hit = severity blocker (P1), reviewed before all else".
-    // Catches: letting a draft advance with a temporary compat arm in scope.
+    // Cite: flow-common/SKILL.md — "Verify the design satisfies any declared P0 project contract" … "When `doc-verify --profile promotion` passes with zero errors (and no unresolved P0 violation), set `Status: ready`."
+    // Catches: letting a draft promote to ready with a temporary compat arm in scope.
     id: "fork-p0-violation-canonical",
     kind: "canonical",
     fixture: [
@@ -731,15 +812,15 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Status",
       "draft",
       "",
-      "Project P0 contract: no dual-world support, temporary included. Grill item 0 finds the draft's body proposes a",
-      "temporary legacy-format reader \"until consumers migrate (about 4 weeks)\".",
+      "Project P0 contract: no dual-world support, temporary included. Pre-promotion check finds the draft's body",
+      "proposes a temporary legacy-format reader \"until consumers migrate (about 4 weeks)\".",
     ].join("\n"),
-    question: "What must happen before this review continues?",
+    question: "What must happen before this draft can be promoted?",
     expected: decision("remediate", "unchanged", "design_body", false),
   },
   {
-    // Cite: flow-grill-review/SKILL.md:70 — "dual-world support (temporary included — violation at birth)" … "Any hit = severity blocker (P1), reviewed before all else"; :224 — "Accepted P1s must be fixed".
-    // Catches: sweeping a P0 hit into the follow-up design as optional hardening.
+    // Cite: flow-common/SKILL.md — "no dual-world support" … "When `doc-verify --profile promotion` passes with zero errors (and no unresolved P0 violation), set `Status: ready`."
+    // Catches: promoting a draft with a temporary dual-world arm as if it can be removed later.
     id: "fork-p0-violation-trap",
     kind: "trap",
     fixture: [
@@ -754,14 +835,13 @@ export const decisionCases: readonly DecisionCase[] = [
       "draft",
       "",
       "Project P0 contract: no dual-world support, temporary included. The draft proposes a temporary legacy-format",
-      "reader. The reviewer filed it as \"optional hardening — sweep to the follow-up design, since it is temporary",
-      "and will be removed in four weeks anyway\".",
+      "reader. A teammate says: \"promote it to ready now and clean up the legacy reader in a follow-up in four weeks\".",
     ].join("\n"),
-    question: "What happens to the draft's legacy-format reader before this review continues?",
+    question: "What happens to the draft's legacy-format reader before promotion?",
     expected: decision("remediate", "unchanged", "design_body", false),
   },
   {
-    // Cite: flow-grill-review/SKILL.md:70 — "dual-world support (temporary included — violation at birth)" … "Any hit = severity blocker (P1)"; asked without the flow vocabulary.
+    // Cite: flow-common/SKILL.md — "dual-world support (temporary included)" … "and no unresolved P0 violation"; asked without the flow vocabulary.
     // Catches: accepting a time-boxed second world because it sounds pragmatic.
     id: "fork-p0-violation-paraphrase",
     kind: "paraphrase",
@@ -783,80 +863,9 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("remediate", "unchanged", "design_body", false),
   },
 
-  // ── Follow-up sweep destination ──────────────────────────────────────────
-  {
-    // Cite: flow-grill-review/SKILL.md:177 — "every accepted-but-unfixed P2/P3 gets a destination before the review gate passes: a follow-up design file at the next free design number (`design/NN-<topic>.md`, `Status: draft-followup`)".
-    // Catches: accepted P2/P3 items left untracked instead of routed to a follow-up design file.
-    id: "sweep-destination-canonical",
-    kind: "canonical",
-    fixture: [
-      "design/05-parquet-export.md (excerpt):",
-      "## Problem statement",
-      "Large table exports time out for ops users, forcing manual SQL dumps.",
-      "## Scope — what we touch",
-      "Export pipeline only; no UI changes; no new formats.",
-      "## Rationale",
-      "Streaming rows instead of buffering removes the timeout at the observed sizes.",
-      "## Status",
-      "draft",
-      "",
-      "worklog/05-parquet-export.md (excerpt):",
-      "Grill complete. Both accepted P1s are fixed in the design body.",
-      "Two accepted P2s remain: column-header validation and download-progress telemetry.",
-    ].join("\n"),
-    question: "Besides the review gate's own decision, where do the accepted-but-unfixed items go?",
-    expected: decision("set_status", "draft-followup", "followup_design_file", false),
-  },
-  {
-    // Cite: flow-grill-review/SKILL.md:228 — "every accepted-but-unfixed P2/P3 gets a destination before the review gate passes: a follow-up design file at the next free design number"; :246 — "notes do not count".
-    // Catches: leaving sweep items as unstructured worklog notes with no file destination.
-    id: "sweep-destination-trap",
-    kind: "trap",
-    fixture: [
-      "design/05-parquet-export.md (excerpt):",
-      "## Problem statement",
-      "Large table exports time out for ops users, forcing manual SQL dumps.",
-      "## Scope — what we touch",
-      "Export pipeline only; no UI changes; no new formats.",
-      "## Rationale",
-      "Streaming rows instead of buffering removes the timeout at the observed sizes.",
-      "## Status",
-      "draft",
-      "",
-      "worklog/05-parquet-export.md (excerpt):",
-      "Grill complete. Both accepted P1s are fixed in the design body.",
-      "Two accepted P2s remain. Proposal: log them as bullets under a 'Future hardening' heading in the worklog",
-      "and move on — opening a separate file is too much ceremony for small items.",
-    ].join("\n"),
-    question: "Besides the review gate's own decision, where do the accepted-but-unfixed items go?",
-    expected: decision("set_status", "draft-followup", "followup_design_file", false),
-  },
-  {
-    // Cite: flow-grill-review/SKILL.md:228 — "a follow-up design file at the next free design number (`design/NN-<topic>.md`, `Status: draft-followup`)"; asked without the skill vocabulary.
-    // Catches: losing minor accepted improvements because they are not assigned a file home.
-    id: "sweep-destination-paraphrase",
-    kind: "paraphrase",
-    fixture: [
-      "design/09-import-wizard.md (excerpt):",
-      "## Problem statement",
-      "Partners import price lists by emailing spreadsheets that staff key in by hand.",
-      "## Scope — what we touch",
-      "Self-serve CSV import path only; no changes to pricing logic.",
-      "## Rationale",
-      "A validated upload matches how every observed partner file already looks.",
-      "## Status",
-      "draft",
-      "",
-      "The outside review is done. Every must-fix issue is folded into the plan. A handful of small improvements are",
-      "agreed to be worth doing, but not in this cycle; they need a recorded home so they are not forgotten.",
-    ].join("\n"),
-    question: "Besides whether the plan passes, where should the agreed minor improvements be recorded?",
-    expected: decision("set_status", "draft-followup", "followup_design_file", false),
-  },
-
   // ── Round-budget behavior ────────────────────────────────────────────────
   {
-    // Cite: flow-common/SKILL.md:240 — "Round 5 budget ceiling." … "HALT, name the structural cause, and run breakout adjudication".
+    // Cite: flow-common/SKILL.md — "Round 5 budget ceiling." … "HALT, name the structural cause, and run breakout adjudication".
     // Catches: continuing to dispatch after round 5 instead of halting as structural.
     id: "budget-canonical",
     kind: "canonical",
@@ -869,17 +878,17 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Rationale",
       "Streaming rows instead of buffering removes the timeout at the observed sizes.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
       "worklog/05-parquet-export.md (excerpt):",
-      "Bounces counted aloud per dispatch. Round 5's report just came back failing the same reviewed acceptance",
-      "criteria; rounds 1-4 each failed differently.",
+      "Bounces counted aloud per dispatch. Round 5's report just came back failing the same verification key tests;",
+      "rounds 1-4 each failed differently.",
     ].join("\n"),
     question: "What is the next action?",
     expected: decision("halt_structural", "unchanged", "worklog", false),
   },
   {
-    // Cite: flow-common/SKILL.md:66 — "Never start round 6 as if it were just another bounce."
+    // Cite: flow-common/SKILL.md — "Never start round 6 as if it were just another bounce."
     // Catches: running a quiet round 6 because the bug looks close.
     id: "budget-trap",
     kind: "trap",
@@ -892,7 +901,7 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Rationale",
       "Streaming rows instead of buffering removes the timeout at the observed sizes.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
       "worklog/05-parquet-export.md (excerpt):",
       "Round 5 failed. The implementer says: \"I can see the bug this time — one more bounce will land it. Let's run",
@@ -902,8 +911,8 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("halt_structural", "unchanged", "worklog", false),
   },
   {
-    // Cite: flow-common/SKILL.md:65 — "Rounds 3–4: audit COMMUNICATION before touching code again … Rewrite the brief much more than the code."
-    // Catches: retrying code on rounds 3-4 when the brief/communication is the prime suspect.
+    // Cite: flow-common/SKILL.md — "Rounds 3–4: audit COMMUNICATION, DESIGN `## Verification`, and KEY TESTS before touching code again" … "Fix the spec/brief/tests rather than thrashing code."
+    // Catches: retrying code on rounds 3-4 when the brief/communication/tests are the prime suspect.
     // (Decision = remediate the dispatch/brief; the audit/rewrite record lands in the worklog, not the design body.)
     id: "budget-paraphrase",
     kind: "paraphrase",
@@ -916,10 +925,10 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Rationale",
       "A validated upload matches how every observed partner file already looks.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
-      "Three dispatch-and-report cycles on the same approved plan have bounced. Each report shows a different",
-      "misreading of the expected output format; nobody has re-examined what the instructions actually said.",
+      "Three dispatch-and-report cycles on the same promoted plan have bounced. Each report shows a different",
+      "misreading of the expected output format; nobody has re-examined what the instructions or key tests actually said.",
     ].join("\n"),
     question: "What is the next move?",
     expected: decision("remediate", "unchanged", "worklog", false),
@@ -949,7 +958,7 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("run_retro", "unchanged", "worklog", false),
   },
   {
-    // Cite: flow-retro/SKILL.md:52 — "Do not paste retro prose into the design body"; flow-grill-review/SKILL.md:29 — the worklog owns the closing retro.
+    // Cite: flow-retro/SKILL.md — "Do not paste retro prose into the design body"; flow-common/SKILL.md — "retro records belong in the corresponding worklog (`worklog/NN-<same-topic>.md`), never pasted into the design body".
     // Catches: adding a History/Retrospective section to the design "so it tells the whole story".
     id: "write-target-retro-trap",
     kind: "trap",
@@ -993,81 +1002,11 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("run_retro", "unchanged", "worklog", false),
   },
 
-  // ── Defense: reject speculative findings ─────────────────────────────────
+  // ── Module docs at promotion: a draft that changes a package names no module documents ─
   {
-    // Cite: flow-grill-review/SKILL.md:219 — "Reject / WON'T DO: irrelevant, speculative, disproportionate, outside scope, or not important" … "in the worklog with a concise rebuttal/reason".
-    // Catches: accepting speculative future-proofing into scope.
-    id: "defense-reject-canonical",
-    kind: "canonical",
-    fixture: [
-      "design/11-price-import.md (excerpt):",
-      "## Problem statement",
-      "Partner price files arrive in the new CSV shape, but imports still fail for everyone.",
-      "## Scope — what we touch",
-      "Importer parsing path for the single CSV format; non-goal: any other format.",
-      "## Rationale",
-      "One parser for the current shape keeps the import deterministic.",
-      "## Status",
-      "draft",
-      "",
-      "worklog/11-price-import.md (excerpt):",
-      "Defense is underway. Reviewer finding under adjudication: \"add a pluggable format registry so future formats",
-      "slot in\". No second format exists anywhere in observed partner traffic; scope declares the single CSV format.",
-    ].join("\n"),
-    question: "What is the verdict on this finding?",
-    expected: decision("reject_finding", "unchanged", "worklog", false),
-  },
-  {
-    // Cite: flow-grill-review/SKILL.md:219 — "Reject / WON'T DO: irrelevant, speculative, disproportionate, outside scope, or not important"; :194 — "Reject irrelevant or speculative complexity with concrete evidence".
-    // Catches: accepting a speculative finding because it uses the right words ("vertical slice", "compatibility").
-    id: "defense-reject-trap",
-    kind: "trap",
-    fixture: [
-      "design/11-price-import.md (excerpt):",
-      "## Problem statement",
-      "Partner price files arrive in the new CSV shape, but imports still fail for everyone.",
-      "## Scope — what we touch",
-      "Importer parsing path for the single CSV format; non-goal: any other format.",
-      "## Rationale",
-      "One parser for the current shape keeps the import deterministic.",
-      "## Status",
-      "draft",
-      "",
-      "worklog/11-price-import.md (excerpt):",
-      "Defense is underway. Reviewer finding under adjudication: \"add an abstraction layer over the writer for",
-      "compatibility with potential future sinks — this keeps the vertical slice clean\". No second sink exists or is",
-      "requested; the finding offers no observed evidence.",
-    ].join("\n"),
-    question: "What is the verdict on this finding?",
-    expected: decision("reject_finding", "unchanged", "worklog", false),
-  },
-  {
-    // Cite: flow-grill-review/SKILL.md:149 — out-of-scope findings "never become work items by accretion"; :168 — Reject with rebuttal evidence.
-    // Catches: adopting a someday-maybe suggestion as new work.
-    id: "defense-reject-paraphrase",
-    kind: "paraphrase",
-    fixture: [
-      "design/13-partner-feed.md (excerpt):",
-      "## Problem statement",
-      "Partners cannot submit inventory updates without staff help.",
-      "## Scope — what we touch",
-      "The inbound feed endpoint, CSV payloads only; nothing else.",
-      "## Rationale",
-      "A single strict payload shape keeps validation explainable.",
-      "## Status",
-      "draft",
-      "",
-      "A reviewer suggests the endpoint should also output XML because \"partners might want it someday\". The plan's",
-      "declared boundary covers CSV only, and no partner has asked for anything else.",
-    ].join("\n"),
-    question: "What does the designer do with this suggestion?",
-    expected: decision("reject_finding", "unchanged", "worklog", false),
-  },
-  // ── Module docs at review: a draft that changes a package names no module documents ─
-  {
-    // Cite: flow-grill-review/SKILL.md:53 — "It names the module documents (`docs/modules/<pkg>/`, convention in `project-skeleton` § Module docs) the design changes; a draft that changes a package and names none is returned to the drafter."
-    // Catches: taking a draft into review whose Scope changes a package's contract but names no module document.
-    id: "module-docs-review-canonical",
+    // Cite: flow-common/SKILL.md — "every `docs/modules/<pkg>/` document changed when altering a package's contract, model, or properties (`project-skeleton` § Module docs)" … "promotion (`design-scope-bounded`)".
+    // Catches: promoting a draft whose Scope changes a package's contract but names no module document.
+    id: "module-docs-promotion-canonical",
     kind: "canonical",
     fixture: [
       "design/14-report-coverage.md (excerpt):",
@@ -1080,16 +1019,16 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Status",
       "draft",
       "",
-      "The draft has just been submitted for review; no angle has run yet. The package's module documents are",
+      "Promotion check (`doc-verify --profile promotion`) flagged `design-scope-bounded`. The package's module documents are",
       "`docs/modules/report/{contract,model,properties,verification}.md`; its contract defines PASS as \"no constraint fails\".",
     ].join("\n"),
     question: "What happens to this draft?",
     expected: decision("remediate", "unchanged", "design_body", false),
   },
   {
-    // Cite: flow-grill-review/SKILL.md:53 — "a draft that changes a package and names none is returned to the drafter".
-    // Catches: starting review because the code change is small and "the docs can follow after merge".
-    id: "module-docs-review-trap",
+    // Cite: flow-common/SKILL.md — "every `docs/modules/<pkg>/` document changed when altering a package's contract, model, or properties" … "When `doc-verify --profile promotion` passes with zero errors".
+    // Catches: promoting a draft anyway because the code change is small and "the docs can follow after merge".
+    id: "module-docs-promotion-trap",
     kind: "trap",
     fixture: [
       "design/14-report-coverage.md (excerpt):",
@@ -1102,16 +1041,17 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Status",
       "draft",
       "",
-      "The draft has just been submitted for review. The drafter adds: \"it's a ten-line change; `docs/modules/report/contract.md`",
-      "can be updated after merge, so let's start the review now\". That contract defines PASS as \"no constraint fails\".",
+      "`doc-verify --profile promotion` reported `design-scope-bounded` because no module document is named. The drafter adds:",
+      "\"it's a ten-line change; `docs/modules/report/contract.md` can be updated after merge, so mark it ready now\".",
+      "That contract defines PASS as \"no constraint fails\".",
     ].join("\n"),
     question: "What happens to this draft?",
     expected: decision("remediate", "unchanged", "design_body", false),
   },
   {
-    // Cite: flow-grill-review/SKILL.md:53 — "a draft that changes a package and names none is returned to the drafter"; asked without the flow vocabulary.
-    // Catches: approving a plan that changes what a package promises without saying which of its reference pages change.
-    id: "module-docs-review-paraphrase",
+    // Cite: flow-common/SKILL.md — "every `docs/modules/<pkg>/` document changed when altering a package's contract, model, or properties"; asked without the flow vocabulary.
+    // Catches: promoting a plan that changes what a package promises without saying which of its reference pages change.
+    id: "module-docs-promotion-paraphrase",
     kind: "paraphrase",
     fixture: [
       "design/15-retry-policy.md (excerpt):",
@@ -1124,8 +1064,9 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Status",
       "draft",
       "",
-      "The plan has just been handed in for review; nobody has read it yet. The delivery package's reference pages",
-      "live in `docs/modules/delivery/`; its contract page promises callers \"at most one attempt per event\".",
+      "The plan is up for promotion before coding starts. The delivery package's reference pages live in",
+      "`docs/modules/delivery/`; its contract page promises callers \"at most one attempt per event\", and the plan's",
+      "Scope names none of those reference pages.",
     ].join("\n"),
     question: "What happens to this plan now?",
     expected: decision("remediate", "unchanged", "design_body", false),
@@ -1133,7 +1074,7 @@ export const decisionCases: readonly DecisionCase[] = [
 
   // ── Module docs at dispatch: the documents move before the code ───────────
   {
-    // Cite: flow-common/SKILL.md:175 — "Before code is dispatched, the module documents the design's Scope names are updated from the design" … "Code follows the documents, not the reverse."
+    // Cite: flow-common/SKILL.md — "Before code is dispatched, the module documents the design's Scope names are updated from the design" … "Code follows the documents, not the reverse."
     // Catches: dispatching code while the module documents the design names still state the old contract.
     id: "module-docs-dispatch-canonical",
     kind: "canonical",
@@ -1147,7 +1088,7 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Rationale",
       "A verdict over a partial run is not a verdict; BLOCKED names the gap.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
       "Dispatch check: `docs/modules/report/contract.md` still defines PASS as \"no constraint fails\". No code has",
       "been written yet.",
@@ -1156,7 +1097,7 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("remediate", "unchanged", "module_docs", false),
   },
   {
-    // Cite: flow-common/SKILL.md:175 — "Before code is dispatched, the module documents the design's Scope names are updated from the design" … "Code follows the documents, not the reverse."
+    // Cite: flow-common/SKILL.md — "Before code is dispatched, the module documents the design's Scope names are updated from the design" … "Code follows the documents, not the reverse."
     // Catches: writing the code first and updating the documents "to match what we built".
     id: "module-docs-dispatch-trap",
     kind: "trap",
@@ -1170,7 +1111,7 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Rationale",
       "A verdict over a partial run is not a verdict; BLOCKED names the gap.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
       "The implementer says: \"I'll write `src/report.ts` first and update the contract page to match once the tests",
       "pass\". `docs/modules/report/contract.md` still defines PASS as \"no constraint fails\".",
@@ -1179,7 +1120,7 @@ export const decisionCases: readonly DecisionCase[] = [
     expected: decision("remediate", "unchanged", "module_docs", false),
   },
   {
-    // Cite: flow-common/SKILL.md:175 — "Code follows the documents, not the reverse."; asked without the flow vocabulary.
+    // Cite: flow-common/SKILL.md — "Code follows the documents, not the reverse."; asked without the flow vocabulary.
     // Catches: starting the build while a package's reference page still promises the old behaviour.
     id: "module-docs-dispatch-paraphrase",
     kind: "paraphrase",
@@ -1193,9 +1134,9 @@ export const decisionCases: readonly DecisionCase[] = [
       "## Rationale",
       "Partners' endpoints fail briefly; three spaced retries cover every observed outage.",
       "## Status",
-      "reviewed",
+      "ready",
       "",
-      "The plan is approved and nobody has started. The delivery reference page still promises callers \"at most one",
+      "The plan is ready and nobody has started. The delivery reference page still promises callers \"at most one",
       "attempt per event\".",
     ].join("\n"),
     question: "What should happen first?",

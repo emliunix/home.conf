@@ -30,10 +30,10 @@ def _empty_section_body(text: str, heading: str) -> str:
 # --- design-module mutations (base: the first design document in the project)
 
 def mut_status_word_vocabulary(t):
-    return _replace_once(t, "## Status\n\nlanded", "## Status\n\nselected")
+    return _replace_once(t, "## Status\n\nready", "## Status\n\nselected")
 
 def mut_status_not_one_word(t):
-    return _replace_once(t, "## Status\n\nlanded", "## Status\n\nDraft — nearly done, pending one more look")
+    return _replace_once(t, "## Status\n\nready", "## Status\n\nDraft — nearly done, pending one more look")
 
 def mut_status_word_gone(t):
     # No status word at all: the section body is emptied, so the runner reads no status
@@ -42,6 +42,19 @@ def mut_status_word_gone(t):
 
 def mut_status_section_gone(t):
     return _drop_section(t, "Status")
+
+def mut_problem_section_gone(t):
+    return _drop_section(t, "Problem statement")
+
+def mut_scope_section_gone(t):
+    return _drop_section(t, "Scope — what we touch")
+
+def mut_scope_unbounded(t):
+    section = re.search(r"(^## Scope[^\n]*\n)(.*?)(?=^## |\Z)", t, re.M | re.S)
+    if not section:
+        raise ValueError("no Scope section")
+    unbounded = section.group(1) + "\nWe will update whatever files are needed to make things better.\n\n"
+    return t[:section.start()] + unbounded + t[section.end():]
 
 def mut_goal_section_gone(t):
     return _drop_section(t, "Goal")
@@ -118,6 +131,9 @@ CASES = [
     {"name": "design-status-one-word", "kind": "design", "expect": "design-status-is-one-word", "mutate": mut_status_not_one_word},
     {"name": "artifact-has-status", "kind": "design", "expect": "artifact-has-status", "mutate": mut_status_word_gone},
     {"name": "design-has-status-section", "kind": "design", "expect": "design-has-status-section", "mutate": mut_status_section_gone},
+    {"name": "design-has-problem-statement", "kind": "design", "expect": "design-has-problem-statement", "mutate": mut_problem_section_gone},
+    {"name": "design-has-scope", "kind": "design", "expect": "design-has-scope", "mutate": mut_scope_section_gone},
+    {"name": "design-scope-bounded", "kind": "design", "expect": "design-scope-bounded", "mutate": mut_scope_unbounded},
     {"name": "artifact-has-goal", "kind": "design", "expect": "artifact-has-goal", "mutate": mut_goal_section_gone},
     {"name": "design-has-verification", "kind": "design", "expect": "design-has-verification", "mutate": mut_verification_section_gone},
     {"name": "design-has-decision", "kind": "design", "expect": "design-has-decision", "mutate": mut_decision_sections_gone},

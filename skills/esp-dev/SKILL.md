@@ -54,8 +54,9 @@ with a repo doc, the repo doc wins — and update this skill.
 ## Working loop
 
 1. Recon: which board, which port, which target/IDF version (`boards-and-wiring.md`).
-2. Design first: `design/NN-<topic>.md` with goal, scope, verification criteria
-   (`conventions.md`); grill it before coding.
+2. Design first: `design/NN-<topic>.md` with goal, scope, and falsifiable
+   verification criteria (`conventions.md`); pass `doc-verify --profile promotion`
+   and translate `## Verification` into key tests before coding.
 3. Implement, then `idf.py build flash` from the project dir.
 4. Observe: serial monitor / RTT / JTAG trace (`build-flash-monitor.md`).
 5. Verify with a scored soak (`soak-and-verification.md`) against the design's gates.

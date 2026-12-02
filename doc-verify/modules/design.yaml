@@ -1,39 +1,42 @@
-# home.conf's design contract: the v1 design contract migrated as design 04 §Migration states
-# (one oracle and one constraint per v1 item, threshold 0; a required section becomes a
-# constraint over heading facts), on top of doc-verify:artifact (status word and '## Goal').
-#   v1 required_sections [problem-statement, rationale, review, status]
-#     -> design-has-problem-statement / -rationale / -review / -status-section.
-#   v1 design.problem_resolved (critical, combined over problem-statement + rationale)
-#     -> problem_resolved / design-problem-resolved.
-#   v1 design.verification_falsifies (critical, over verification-design)
-#     -> verification_falsifies / design-verification-falsifies.
+# home.conf's design contract: enforces design heads, status vocabulary, scope/module-docs
+# declarations, problem/rationale resolution, and falsifiable verification claims directly via
+# doc-verify rules (replacing manual review-gate ceremonies). Composed on top of
+# doc-verify:artifact (status word and '## Goal').
 #
-# Why not doc-verify:design: that library finds the verification and decision sections with the
-# artifact `purpose` oracle, which sends every top-level section to the judge. design/02 and
-# design/03 name the credential variable in sections v1 never sent, and the outbound policy
-# refuses that evidence (NO-GO). This module asks only about the sections v1 asked about.
+# Status vocabulary keeps `reviewed` alongside `ready` so historical designs remain valid;
+# new designs promote `draft` -> `ready` once `--profile promotion` passes.
+#
+# Why not doc-verify:design: that library finds sections with the artifact `purpose` oracle,
+# which sends every top-level section to the judge. design/02 and design/03 name the credential
+# variable in sections the outbound policy refuses (NO-GO). This module scopes its oracles to
+# the three heads (Problem statement, Scope, Rationale) and Verification section only.
 schema_version: 2
 kind: verification-module
 module: home.design
 params:
-  statuses: [draft, reviewed, pending-retro, landed]
+  statuses: [draft, ready, reviewed, pending-retro, landed]
 oracles:
   problem_resolved(D, L):
     ask: The proposed mechanism directly resolves the stated problem without relying on an unnamed decision.
     evidence: core.union(D, L)
     threshold: 0
     max_bytes: 12000
+  scope_bounded(D, S):
+    ask: The scope explicitly names the surfaces or components touched and states non-goals (what is out of scope); if the design alters a package's contract, model, or claimed properties, it names the affected module documents.
+    evidence: core.body(D, S)
+    threshold: 0
+    max_bytes: 12000
   verification_falsifies(D, S):
-    ask: The verification design names observable failure witnesses for its load-bearing claims.
+    ask: The verification section names concrete observable failure witnesses (tests, commands, or measurements that fail when a load-bearing claim is false) that can be translated directly into key tests or checks to assist implementation.
     evidence: core.body(D, S)
     threshold: 0
     max_bytes: 12000
 rules:
   problem_section(D, S): top(D, S), core.heading(D, S, 'Problem statement')
+  scope_head(D, S): top(D, S), core.heading(D, S, H), matches(H, '^Scope(\\b|$)')
   rationale_section(D, S): top(D, S), core.heading(D, S, 'Rationale')
-  review_section(D, S): top(D, S), core.heading(D, S, 'Review')
   status_section(D, S): top(D, S), core.heading(D, S, 'Status')
-  verification_design_section(D, S): top(D, S), core.heading(D, S, 'Verification design')
+  verification_section(D, S): top(D, S), core.heading(D, S, H), matches(H, '^Verification( design)?$')
   one_word_status(D): has_status_word(D), core.meta(D, status_words, '1')
 constraints:
   design-has-problem-statement:
@@ -42,30 +45,37 @@ constraints:
     severity: error
     message: "{D} has no '## Problem statement' section"
     repair: "Add '## Problem statement': what is wrong today, observably."
+  design-has-scope:
+    forall: core.meta(D, kind, design)
+    require: scope_head(D, S)
+    severity: error
+    message: "{D} has no '## Scope' section"
+    repair: "Add '## Scope — what we touch': touched surfaces, explicit non-goals, and any affected docs/modules/<pkg>/ documents."
   design-has-rationale:
     forall: core.meta(D, kind, design)
     require: rationale_section(D, S)
     severity: error
     message: "{D} has no '## Rationale' section"
-    repair: "Add '## Rationale': why this mechanism, and the alternatives rejected."
-  design-has-review:
-    forall: core.meta(D, kind, design)
-    require: review_section(D, S)
-    severity: error
-    message: "{D} has no '## Review' section"
-    repair: "Add '## Review' naming the worklog that records the review."
+    repair: "Add '## Rationale': why this mechanism is shaped this way, stated positively from observed facts."
   design-has-status-section:
     forall: core.meta(D, kind, design)
     require: status_section(D, S)
     severity: error
     message: "{D} has no '## Status' section"
-    repair: "Add '## Status' whose first line is one word: draft, reviewed, pending-retro or landed."
+    repair: "Add '## Status' whose first line is one word: draft, ready, pending-retro or landed."
   design-status-is-one-word:
     forall: status_section(D, S)
     require: one_word_status(D)
     severity: error
     message: "{D}: the first line under '## Status' is not one status word"
     repair: "Put the status word alone on the first line under '## Status'."
+  design-has-verification:
+    forall: core.meta(D, kind, design)
+    require: verification_section(D, S)
+    severity: error
+    profiles: [promotion]
+    message: "{D} has no '## Verification' or '## Verification design' section"
+    repair: "Add '## Verification' naming concrete, falsifiable checks that translate directly into key tests to assist implementation."
   design-problem-resolved:
     forall: problem_section(D, P), rationale_section(D, R)
     require: problem_resolved(D, [P, R])
@@ -73,10 +83,17 @@ constraints:
     profiles: [promotion]
     message: "the mechanism in {D} does not resolve its stated problem without an unnamed decision"
     repair: "Name the decision the mechanism relies on, or change the mechanism so it resolves {P}."
+  design-scope-bounded:
+    forall: scope_head(D, S)
+    require: scope_bounded(D, S)
+    severity: error
+    profiles: [promotion]
+    message: "{S} in {D} does not explicitly bound scope, non-goals, and affected module documents"
+    repair: "Name the touched surfaces, explicit non-goals, and affected docs/modules/<pkg>/ documents when altering a package's contract, model, or properties."
   design-verification-falsifies:
-    forall: verification_design_section(D, S)
+    forall: verification_section(D, S)
     require: verification_falsifies(D, S)
     severity: error
     profiles: [promotion]
-    message: "{S} in {D} names no observable failure witness for a load-bearing claim"
-    repair: "For each load-bearing claim, name the test, command or measurement that fails when the claim is false."
+    message: "{S} in {D} names no observable failure witness translatable into key tests for a load-bearing claim"
+    repair: "For each load-bearing claim, name the concrete test, command, or measurement that fails when the claim is false and translates into a key test."

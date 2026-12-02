@@ -1,14 +1,21 @@
-# A design: high-level model, decision and verification plan only (design 10). Composed after
+# A design: problem, bounded scope (including affected module docs), decision/model, and
+# falsifiable verification plan translatable into key tests (design 10). Composed after
 # artifact.yaml. Oracle-backed constraints run on the promotion profile; a draft is structural.
+# `reviewed` remains valid alongside `ready` for historical designs.
 schema_version: 2
 kind: verification-module
 module: project.design
 rounds: 2
 params:
-  statuses: [draft, reviewed, pending-retro, landed]
+  statuses: [draft, ready, reviewed, pending-retro, landed]
 oracles:
+  scope_bounded(D, S):
+    ask: The scope explicitly names the surfaces or components touched and states non-goals (what is out of scope); if the design alters a package's contract, model, or claimed properties, it names the affected module documents.
+    evidence: core.body(D, S)
+    threshold: 0.5
+    max_bytes: 12000
   falsifies(D, C):
-    ask: This verification text names an observable check (a test, a command, or a measurement) that would fail if the claim it protects were false.
+    ask: This verification text names a concrete observable check (a test, a command, or a measurement) that fails when the claim it protects is false and can be translated directly into a key test or check to assist implementation.
     evidence: core.body(D, C)
     threshold: 0.5
     max_bytes: 12000
@@ -17,6 +24,8 @@ oracles:
     evidence: core.own(D, S)
     threshold: 0.5
 rules:
+  problem_section(D, S): top(D, S), core.heading(D, S, 'Problem statement')
+  scope_section(D, S): top(D, S), core.heading(D, S, H), matches(H, '^Scope(\\b|$)')
   status_section(D, S): top(D, S), core.heading(D, S, 'Status')
   one_word_status(D): has_status_word(D), core.meta(D, status_words, '1')
   verification_section(D, S): top(D, S), purpose(D, S, P), P in [verification, evidence]
@@ -26,12 +35,24 @@ rules:
   verification_claim(D, S): verification_section(D, S), not itemised(D, S)
   decision_section(D, S): top(D, S), purpose(D, S, P), P in [rationale, model, decision]
 constraints:
+  design-has-problem-statement:
+    forall: core.meta(D, kind, design)
+    require: problem_section(D, S)
+    severity: error
+    message: "{D} has no '## Problem statement' section"
+    repair: "Add '## Problem statement': the single concrete problem in 2–5 sentences."
+  design-has-scope:
+    forall: core.meta(D, kind, design)
+    require: scope_section(D, S)
+    severity: error
+    message: "{D} has no '## Scope' section"
+    repair: "Add '## Scope — what we touch': touched surfaces, non-goals, and affected docs/modules/<pkg>/ documents."
   design-has-status-section:
     forall: core.meta(D, kind, design)
     require: status_section(D, S)
     severity: error
     message: "{D} has no '## Status' section"
-    repair: "Add '## Status' whose first line is one word: draft, reviewed, pending-retro or landed."
+    repair: "Add '## Status' whose first line is one word: draft, ready, pending-retro or landed."
   design-status-is-one-word:
     forall: status_section(D, S)
     require: one_word_status(D)
@@ -44,7 +65,7 @@ constraints:
     severity: error
     profiles: [promotion]
     message: "{D} has no section whose purpose is verification"
-    repair: "Add '## Verification' naming, for each load-bearing claim, the check that would fail if it were false."
+    repair: "Add '## Verification' naming, for each load-bearing claim, the concrete check that fails when false and translates into a key test."
   design-has-decision:
     forall: core.meta(D, kind, design)
     require: decision_section(D, S)
@@ -52,13 +73,20 @@ constraints:
     profiles: [promotion]
     message: "{D} states no rationale, model or decision"
     repair: "Add the decision and why, or the model it rests on."
+  design-scope-bounded:
+    forall: scope_section(D, S)
+    require: scope_bounded(D, S)
+    severity: error
+    profiles: [promotion]
+    message: "{S} in {D} does not explicitly bound scope, non-goals, and affected module documents"
+    repair: "Name the touched surfaces, explicit non-goals, and affected docs/modules/<pkg>/ documents when altering a package's contract, model, or properties."
   design-verification-falsifies:
     forall: verification_claim(D, C)
     require: falsifies(D, C)
     severity: error
     profiles: [promotion]
     message: "{C} in {D} names no check that would fail if its claim were false"
-    repair: "Name the test, command or measurement, and what it observes when the claim is false."
+    repair: "Name the concrete test, command or measurement that fails when the claim is false and translates into a key test."
   design-altitude:
     forall: top(D, S), core.meta(D, kind, design)
     forbid: prescribes_implementation(D, S)

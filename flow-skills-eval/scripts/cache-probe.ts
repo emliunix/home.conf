@@ -34,7 +34,7 @@ async function call(messages: Msg[]) {
 if (MODE === "save") {
   const messages: Msg[] = [
     { role: "system", content: frozen.text },
-    { role: "user", content: "Case 1: a design sits at status reviewed with every accepted P1 solved. What next?" },
+    { role: "user", content: "Case 1: a design sits at status ready after doc-verify --profile promotion passed. What next?" },
   ];
   const { json, latencyMs } = await call(messages);
   const assistant = json.choices?.[0]?.message?.content ?? "";

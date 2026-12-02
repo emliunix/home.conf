@@ -62,7 +62,7 @@ Do not write anything before the root is anchored.
   skipped, simplified, merged, fast-pathed, or extended when the change serves
   the target. **Requirements & efficiency toward the goal always win over
   process.** A skip records a one-line reason in the worklog; a checklist
-  completed is not success. Do not write designs, grills, or receipts whose only
+  completed is not success. Do not write designs or receipts whose only
   job is to bless work already specified.
 - **Proportionality:** a one-workstream, low-volatility goal renders no phase
   spine, no per-phase DAG beyond what is needed, no partition. That is an
@@ -77,7 +77,7 @@ Do not write anything before the root is anchored.
 2. **Build the funnel** — additions, then design files (one line each, with
    their `covers` and admin source), then dependencies (scope analysis first,
    then edges), then workstreams + phases, then per-design workflow slots, then
-   the AC coverage matrix, then dated rulings, review outcome, open threads, and
+   the AC coverage matrix, then dated rulings, verification outcome, open threads, and
    the worklog pointer. A retro's `draft-followup` file (`flow-retro` §4 verdict 2)
    is an open thread, or the seed of a new goal; it is not a design-files line, so
    the goal's close does not wait on it.

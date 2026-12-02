@@ -12,7 +12,7 @@ import {
 
 const expected: Decision = Object.freeze({
   next_action: "set_status",
-  status_to_set: "reviewed",
+  status_to_set: "ready",
   write_target: "design_body",
   opens_new_design: false,
 });
@@ -22,7 +22,7 @@ describe("parseDecision", () => {
     const decision = parseDecision(
       JSON.stringify({
         next_action: "set_status",
-        status_to_set: "reviewed",
+        status_to_set: "ready",
         write_target: "design_body",
         opens_new_design: false,
       }),
@@ -66,7 +66,7 @@ describe("parseDecision", () => {
       parseDecision(
         JSON.stringify({
           next_action: "set_status",
-          status_to_set: "reviewed",
+          status_to_set: "ready",
           write_target: "design_body",
           opens_new_design: "no",
         }),

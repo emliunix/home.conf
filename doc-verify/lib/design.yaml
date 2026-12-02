@@ -10,7 +10,7 @@ module: doc-verify.design
 extends: [doc-verify:artifact]
 rounds: 2
 params:
-  statuses: [draft, reviewed, pending-retro, landed]
+  statuses: [draft, ready, reviewed, pending-retro, landed]
 oracles:
   falsifies(D, C):
     ask: This verification text names an observable check (a test, a command, or a measurement) that would fail if the claim it protects were false.
@@ -36,7 +36,7 @@ constraints:
     require: status_section(D, S)
     severity: error
     message: "{D} has no '## Status' section"
-    repair: "Add '## Status' whose first line is one word: draft, reviewed, pending-retro or landed."
+    repair: "Add '## Status' whose first line is one word: draft, ready, pending-retro or landed."
   design-status-is-one-word:
     forall: status_section(D, S)
     require: one_word_status(D)
