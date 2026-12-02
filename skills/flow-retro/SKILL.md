@@ -18,7 +18,7 @@ This skill **composes** other skills — read and follow them; do not restate th
 
 Does not promote drafts (`doc-verify` + `flow-common`) or run the implementation loop (`flow:impl` in `flow-common`).
 
-The design's status words (`draft` → `ready` [or historical `reviewed`] → `pending-retro` → `landed`) and the only-route-back rule live in `flow-common`. This flow owns the `pending-retro` → `landed` transition and is the **only route back** out of `pending-retro` (an implementation-only defect returns to implementation while status stays `pending-retro` until this flow re-closes).
+The design's status words (`draft` → `ready` → `pending-retro` → `landed`) and the only-route-back rule live in `flow-common`. This flow owns the `pending-retro` → `landed` transition and is the **only route back** out of `pending-retro` (an implementation-only defect returns to implementation while status stays `pending-retro` until this flow re-closes).
 
 ## Trigger gate
 

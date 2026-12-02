@@ -17,7 +17,7 @@ describe("flow skill loader", () => {
   it("provides the designated context and decision-case corpus without an agent harness", () => {
     expect(FROZEN_EVALUATION_CONTEXT.role).toBe("Flow lifecycle evaluator");
     expect(FROZEN_EVALUATION_CONTEXT.task).toContain("single next flow action");
-    expect(FROZEN_EVALUATION_CONTEXT.skills).toHaveLength(3);
+    expect(FROZEN_EVALUATION_CONTEXT.skills).toHaveLength(2);
     expect(decisionCases.length).toBeGreaterThan(0);
     expect(
       decisionCases.every((c) => c.fixture.length > 0 && c.question.length > 0),
@@ -25,9 +25,9 @@ describe("flow skill loader", () => {
   });
 
   it("normalizes line endings without changing the loaded skill body", async () => {
-    const [skill] = await loadSkillDocuments(["flow-grill-review"]);
+    const [skill] = await loadSkillDocuments(["flow-common"]);
 
     expect(skill?.content).not.toContain("\r");
-    expect(skill?.content).toContain("retired from the standard flow lifecycle");
+    expect(skill?.content).toContain("# Flow: Common");
   });
 });

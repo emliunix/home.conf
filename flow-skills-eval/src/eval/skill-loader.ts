@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type SkillName = "flow-common" | "flow-grill-review" | "flow-retro";
+export type SkillName = "flow-common" | "flow-retro";
 
 export interface SkillDocument {
   readonly name: SkillName;
@@ -11,7 +11,7 @@ export interface SkillDocument {
 }
 
 export function isSkillName(value: string): value is SkillName {
-  return value === "flow-common" || value === "flow-grill-review" || value === "flow-retro";
+  return value === "flow-common" || value === "flow-retro";
 }
 const skillsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../skills");
 

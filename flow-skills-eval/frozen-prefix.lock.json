@@ -4,14 +4,12 @@
   "task": "Decide the single next flow action for one repo-state case and submit it as a structured decision.",
   "skillNames": [
     "flow-common",
-    "flow-grill-review",
     "flow-retro"
   ],
   "skillHashes": [
-    "0dce64bba8d8f8d123ea70cb89841fb28c8affe35d4fb7e6b8b48ee30b2a20ea",
-    "8bdfa01d41dd44614b2189ae3f82e9784c92a2d8ba295bbf6eabd528b1214150",
-    "e45c71704c4cd77d65559c310594cbd64f6d5aecbcdd77b9aa5c1ac6383053f3"
+    "6d839e497d9e1bbb31e42209319703cb438ae58886fee736210bd752074741d0",
+    "954456182331c732e0b3b97fdbf43a6d2c7c7a27071ecbb140dbd046271acf26"
   ],
-  "promptHash": "465f7310efede5406a3b7d2fd0952f7fc1e7faffcbc889ddf66a3ec830880e15",
+  "promptHash": "9c587af10d5304e5b0d5b5ce74345d1f7036f1c2879354638902bcf2e7948627",
   "toolSchemaHash": "ed8999171a628bb644377f483587eadb27e76e8eaf273bef2ab465e6dcb7ea9f"
 }

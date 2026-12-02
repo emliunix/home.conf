@@ -8,12 +8,11 @@ import { loadSkillDocuments } from "../src/eval/skill-loader.ts";
  * model calls; runs in every `vp test`.
  */
 
-const [common, grill, retro] = await loadSkillDocuments([
+const [common, retro] = await loadSkillDocuments([
   "flow-common",
-  "flow-grill-review",
   "flow-retro",
 ]);
-const skills = [common, grill, retro] as const;
+const skills = [common, retro] as const;
 
 function frontmatter(content: string): string {
   const match = /^---\n([\s\S]*?)\n---/.exec(content);
@@ -50,12 +49,7 @@ describe("L0 contract lint: lifecycle status words", () => {
     expect(common!.content).toContain("set `Status: ready`");
     expect(common!.content).toContain("set `Status: pending-retro`");
     expect(retro!.content).toContain("set `Status: landed`");
-
-    // flow-grill-review is retired as a mandatory gate and sets no lifecycle status.
-    expect(grill!.content).toContain("**Status: retired from the standard flow lifecycle.**");
-    expect(grill!.content).toContain("Do **not** run grill/defend/rematch rounds");
-    expect(grill!.content).not.toMatch(/\bset `Status: landed`/i);
-    expect(retro!.content).not.toMatch(/set `Status: (draft|ready|reviewed)`/i);
+    expect(retro!.content).not.toMatch(/set `Status: (draft|ready)`/i);
   });
 });
 

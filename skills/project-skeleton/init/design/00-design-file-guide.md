@@ -26,7 +26,7 @@ A design is a forward decision record: the problem, the bounded scope, the chose
 the verification plan, fixed before implementation. It carries the three heads — problem
 statement, scope, rationale — a falsifiable `## Verification` section, and a `## Status`
 section whose first line is one word of the lifecycle vocabulary (`draft`, `ready`,
-`pending-retro`, `landed`; historical `reviewed` remains accepted). Its Scope names the
+`pending-retro`, `landed`). Its Scope names the
 module documents it changes; the decision updates `docs/modules` before the code that
 implements it lands, and each `## Verification` item translates directly into key tests to
 assist implementation.

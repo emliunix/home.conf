@@ -895,7 +895,7 @@ steps:
                 status: satisfied
             artifact-status-in-vocabulary:
               - D: design/04-modular-verification-language.md
-                W: reviewed
+                W: ready
                 status: satisfied
             artifact-has-goal:
               - D: design/04-modular-verification-language.md

@@ -1,13 +1,12 @@
 # A design: problem, bounded scope (including affected module docs), decision/model, and
 # falsifiable verification plan translatable into key tests (design 10). Composed after
 # artifact.yaml. Oracle-backed constraints run on the promotion profile; a draft is structural.
-# `reviewed` remains valid alongside `ready` for historical designs.
 schema_version: 2
 kind: verification-module
 module: project.design
 rounds: 2
 params:
-  statuses: [draft, ready, reviewed, pending-retro, landed]
+  statuses: [draft, ready, pending-retro, landed]
 oracles:
   scope_bounded(D, S):
     ask: The scope explicitly names the surfaces or components touched and states non-goals (what is out of scope); if the design alters a package's contract, model, or claimed properties, it names the affected module documents.

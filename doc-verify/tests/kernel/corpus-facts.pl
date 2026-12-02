@@ -599,7 +599,7 @@ depth('design/04-modular-verification-language.md', status, 2).
 order('design/04-modular-verification-language.md', status, 19).
 selected('design/04-modular-verification-language.md', status).
 meta('design/04-modular-verification-language.md', kind, design).
-meta('design/04-modular-verification-language.md', status, reviewed).
+meta('design/04-modular-verification-language.md', status, ready).
 meta('design/04-modular-verification-language.md', status_words, '1').
 child('design/04-modular-verification-language.md', '04---modular-verification-language', 'user-inputs').
 descendant('design/04-modular-verification-language.md', '04---modular-verification-language', 'user-inputs').

@@ -123,7 +123,7 @@ Volatility rubric — mark generative if **any** is true:
 
 Owner: the **manager**, holding the supervisor/orchestrator duty — the seat that defines bounded workstreams and gates `ready`/`pending-retro`.
 
-- `brief` → `populated` trigger: all **upstream generative deps** at their threshold — `landed` for outcome-volatile (V-realization), `ready` (or historical `reviewed`) for content-volatile. Record which upstream stabilized, one line, in the worklog.
+- `brief` → `populated` trigger: all **upstream generative deps** at their threshold — `landed` for outcome-volatile (V-realization), `ready` for content-volatile. Record which upstream stabilized, one line, in the worklog.
 - `populated` → `brief` reversion: replan after a breach or supersession. When a design turns out volatile late, escalate → replan the phase → move the design to a later phase, and revert the current phase to `brief` if its brief was built on a now-dead assumption. Volatility discovered late is a refinement, not a failure.
 
 Every transition is a dated worklog entry with the triggering evidence.
@@ -181,7 +181,7 @@ Spine: `Prep → Promote → KeyTests → Implement → Verify → Retro`.
 | `ROUTE: SUPERSEDE` | Implement / retro | new `design/NN`; old file notes `Superseded by:` |
 | `SKIP` | any | step omitted; one-line reason in worklog |
 
-**Status mapping** (flow exits → lifecycle table): Promote pass → `ready` (historical `reviewed`); Implement/Verify pass → `pending-retro`; Retro pass (verdict 1 or 2) → `landed`; Retro `ROUTE: BACK` keeps `pending-retro`; BREAKOUT revert → `draft`; SUPERSEDE keeps last status + `Superseded by:`. **`FAIL` never sets a status** — it routes to remediation, still inside `draft`.
+**Status mapping** (flow exits → lifecycle table): Promote pass → `ready`; Implement/Verify pass → `pending-retro`; Retro pass (verdict 1 or 2) → `landed`; Retro `ROUTE: BACK` keeps `pending-retro`; BREAKOUT revert → `draft`; SUPERSEDE keeps last status + `Superseded by:`. **`FAIL` never sets a status** — it routes to remediation, still inside `draft`.
 
 **Hooks** are typed slots on an edge: `[+step]` injection or `[-step]` skip, annotated with the goal/scope reason. This is where "process is recommendation" becomes structural.
 

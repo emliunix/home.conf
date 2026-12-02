@@ -45,7 +45,6 @@ invalidation_patterns:
   - doc-verify/**
   - skills/verification/**
   - skills/flow-common/**
-  - skills/flow-grill-review/**
   - skills/flow-retro/**
   - skills/flow-supervise/**
   - skills/goal-file/**

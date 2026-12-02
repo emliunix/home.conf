@@ -13,7 +13,7 @@ import type { EvalProfile } from "./env.ts";
  */
 
 const REQUIRED_HEADS = ["## Problem statement", "## Scope", "## Rationale"] as const;
-const FIXTURE_STATUS_WORDS = ["draft", "draft-followup", "ready", "reviewed", "pending-retro", "landed"] as const;
+const FIXTURE_STATUS_WORDS = ["draft", "draft-followup", "ready", "pending-retro", "landed"] as const;
 
 /** Deterministic well-formedness check for inline fixtures, exercised by unit tests. */
 export function fixtureProblems(fixture: string): readonly string[] {

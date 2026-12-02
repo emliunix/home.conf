@@ -105,7 +105,7 @@ for expected in 'verification invocation=staged' 'artifact design/01-fixture.md'
 done
 
 if [[ "${DOC_VERIFY_LIVE:-0}" == "1" ]]; then
-  sed -i.bak 's/^draft$/reviewed/' "$tmp/design/01-fixture.md"
+  sed -i.bak 's/^draft$/ready/' "$tmp/design/01-fixture.md"
   rm -f "$tmp/design/01-fixture.md.bak"
   git -C "$tmp" add design/01-fixture.md
   set +e

@@ -200,4 +200,4 @@ worklog/13-docs-consolidation.md
 
 ## Status
 
-reviewed
+ready

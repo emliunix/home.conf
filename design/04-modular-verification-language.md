@@ -556,4 +556,4 @@ worklog/04-modular-verification-language.md
 
 ## Status
 
-reviewed
+ready

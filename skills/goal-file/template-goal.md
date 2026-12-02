@@ -90,7 +90,7 @@ Phase states. `brief` = one-line purpose + design list only (no bodies, no
 promotion, no impl). `populated` = brief expanded to full design bodies.
 `closed` = all designs landed. Owner: the manager (supervisor/orchestrator
 duty). Trigger `brief`→`populated`: all upstream generative deps at their
-threshold (`landed` for outcome-volatile, `ready` [or historical `reviewed`]
+threshold (`landed` for outcome-volatile, `ready`
 for content-volatile). Reversion `populated`→`brief` on replan after a
 breach/supersession.
 

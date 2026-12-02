@@ -3,8 +3,8 @@
 # doc-verify rules (replacing manual review-gate ceremonies). Composed on top of
 # doc-verify:artifact (status word and '## Goal').
 #
-# Status vocabulary keeps `reviewed` alongside `ready` so historical designs remain valid;
-# new designs promote `draft` -> `ready` once `--profile promotion` passes.
+# Status vocabulary is the flow lifecycle's four words; new designs promote
+# `draft` -> `ready` once `--profile promotion` passes.
 #
 # Why not doc-verify:design: that library finds sections with the artifact `purpose` oracle,
 # which sends every top-level section to the judge. design/02 and design/03 name the credential
@@ -14,7 +14,7 @@ schema_version: 2
 kind: verification-module
 module: home.design
 params:
-  statuses: [draft, ready, reviewed, pending-retro, landed]
+  statuses: [draft, ready, pending-retro, landed]
 oracles:
   problem_resolved(D, L):
     ask: The proposed mechanism directly resolves the stated problem without relying on an unnamed decision.

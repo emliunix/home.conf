@@ -1,10 +1,9 @@
 # flow-skills-eval
 
-A Vite+ + Vieval evaluation project for the three `flow-*` skills in the parent
+A Vite+ + Vieval evaluation project for the two `flow-*` skills in the parent
 `home.conf/skills` directory:
 
 - `flow-common` — lifecycle (`draft` → `ready` → `pending-retro` → `landed`), `doc-verify` promotion gate, roles, and verification-to-key-tests implementation gate
-- `flow-grill-review` — retired as a mandatory gate (redirecting to `doc-verify` + design `## Verification` → key tests)
 - `flow-retro` — evidence-backed loop closing
 
 ## Design
@@ -15,7 +14,7 @@ Layered, fact-based evals (see `design/01-fact-based-eval.md` and
 - **L0 — contract lint** (`tests/contract-lint.test.ts`): cross-skill invariants
   asserted against the checked-in SKILL.md texts — each lifecycle status word is
   set by exactly one gate, write-target sections referenced by `flow-common` /
-  `flow-retro` exist per `flow-grill-review`'s design/worklog split, dispatch
+  `flow-retro` exist per the design/worklog split the flow skills share, dispatch
   phrases resolve to frontmatter descriptions, and skill mentions resolve to
   checked-in skills. Zero model calls; runs in every `vp test`.
 - **L1 — structured decision cases** (`evals/flow-skills.decisions.eval.ts`):

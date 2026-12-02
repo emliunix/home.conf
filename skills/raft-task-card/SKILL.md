@@ -197,9 +197,9 @@ workstream review. `done` means acceptance is complete, not that a branch was
 pushed. `closed` means the work will not be done and must state why.
 
 Keep Raft card status separate from the design lifecycle. A card can be
-`in_progress` while its design is `reviewed`, or `done` while a broader
+`in_progress` while its design is `ready`, or `done` while a broader
 workstream still needs deployment or live acceptance. Do not use Raft status
-words as a substitute for `draft`, `reviewed`, `pending-retro`, or `landed`.
+words as a substitute for `draft`, `ready`, `pending-retro`, or `landed`.
 
 If assignment was made by mistake, use `raft task unclaim` to release a
 claimed card or `raft task unassign` to clear the assignee. For a

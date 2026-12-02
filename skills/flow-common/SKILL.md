@@ -72,7 +72,7 @@ Every lifecycle design carries these sections, enforced by `doc-verify` (`doc-ve
 | **Rationale** | Why this machine is shaped this way, stated positively from observed facts (mechanism + decision). | `doc-verify` structural (`design-has-rationale` / `design-has-decision`) + promotion (`design-problem-resolved`) |
 | **Verification** (or **Verification design**) | Concrete, falsifiable checks for every load-bearing claim and covered AC row, **written so each item translates directly into a runnable key test or check** to assist implementation. | `doc-verify` promotion (`design-has-verification`, `design-verification-falsifies`) |
 | **Goal** | Path to `goals/*.md` (administrative source), or the owning requirement. | `doc-verify` structural (`artifact-has-goal`) |
-| **Status** | One lifecycle word on the first line: `draft`, `ready`, `pending-retro`, or `landed` (historical `reviewed` remains accepted). | `doc-verify` structural (`design-has-status-section`, `design-status-is-one-word`, `artifact-status-in-vocabulary`) |
+| **Status** | One lifecycle word on the first line: `draft`, `ready`, `pending-retro`, or `landed`. | `doc-verify` structural (`design-has-status-section`, `design-status-is-one-word`, `artifact-status-in-vocabulary`) |
 
 A `## Review` section is **not** required. Keep the design at architecture/decision altitude (`design-altitude` warns on implementation steps); list observed facts (with source) versus inferences/TBD where assumptions matter.
 
@@ -104,11 +104,11 @@ The design file's `## Status` line is one word, set by exactly one owner:
 | Word | Meaning | Set by |
 | --- | --- | --- |
 | `draft` | written; structural `doc-verify` checks only; not yet promoted | drafter; **or** breakout adjudication (status revert) |
-| `ready` | passed `doc-verify --profile promotion` (heads, bounded scope/module-docs, decision, falsifiable `## Verification`); ready for `flow:impl` (historical `reviewed` is equivalent) | manager (after `doc-verify --profile promotion` passes) |
+| `ready` | passed `doc-verify --profile promotion` (heads, bounded scope/module-docs, decision, falsifiable `## Verification`); ready for `flow:impl` | manager (after `doc-verify --profile promotion` passes) |
 | `pending-retro` | implementation complete; `## Verification` translated into key tests and run hands-on with fresh evidence proving the user outcome; no blocking mismatch; the closing retro has not run | the implementation gate (this skill) |
 | `landed` | the whole loop finished: design + implementation + retro closed; the retro may land it with one `draft-followup` file | `flow-retro` (closing pass) |
 
-- A `ready` / `reviewed` / `pending-retro` / `landed` design that is the **wrong machine** is superseded by a new `design/NN` — never un-readied, un-pended, or un-landed on that path.
+- A `ready` / `pending-retro` / `landed` design that is the **wrong machine** is superseded by a new `design/NN` — never un-readied, un-pended, or un-landed on that path.
 - A superseded file keeps its last status and gains the `Superseded by:` line; a file superseded before its loop completed never lands.
 - Follow-up files (`Status: draft-followup`) are not lifecycle states.
 - **`flow-retro` is the only route back out of `pending-retro` for impl defects and light closes.** Its verdicts name the two routes back: implementation (verdict 3, counts a round) and breakout (verdict 4). An implementer never silently restarts implementation, and never invents a second status setter.
@@ -194,7 +194,7 @@ The manager adjudicates; the manager re-warms first; the implementer does not se
 
 ## Implementation gate (`ready` → `pending-retro`)
 
-The inner loop on one design is gated by `doc-verify --profile promotion` (`Status: ready`, or historical `reviewed`) and by the AC check along that design's **Covers** path to the goal root (`goal-file` workflow slot). A pass that does not move those rows is not a pass.
+The inner loop on one design is gated by `doc-verify --profile promotion` (`Status: ready`) and by the AC check along that design's **Covers** path to the goal root (`goal-file` workflow slot). A pass that does not move those rows is not a pass.
 
 ### Before dispatch
 
@@ -295,7 +295,7 @@ flowchart LR
 ## Done checklist (implementation gate)
 
 - [ ] **P0 project-contract cleared:** nothing the project contract bans — second-world assumptions, dual-world support (temporary included), epoch vocabulary, history-predicated shape selection, structurally compat arms reachable only from past-era data; covers code/comments/fixtures/tests/docs
-- [ ] Design passed `doc-verify --profile promotion` (`Status: ready`, or historical `reviewed`)
+- [ ] Design passed `doc-verify --profile promotion` (`Status: ready`)
 - [ ] Module documents named in the design's Scope were updated before the code (`project-skeleton` § Module docs)
 - [ ] Every item in `## Verification` was translated directly into runnable key tests/checks (with red-first or seeded-defect witness) that assisted and drove implementation
 - [ ] Round budget respected (count stated per bounce; >5 halted as structural, not retried)

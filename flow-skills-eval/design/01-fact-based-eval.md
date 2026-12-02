@@ -40,7 +40,7 @@ decisions below.
 Beyond the guide's canonical checks, assert: write-target sections referenced by
 `flow-common` exist per `flow-grill-review`'s design/worklog split (this would
 have caught the "Review log" contradiction), and each of
-`draft`/`reviewed`/`pending-retro`/`landed` is set by exactly one gate.
+`draft`/`ready`/`pending-retro`/`landed` is set by exactly one gate.
 
 ### L1 — Decision schema for flow cases
 
@@ -58,7 +58,7 @@ interface DecisionCase {
 interface Decision {
   next_action: "implement" | "remediate" | "open_new_design" | "run_retro"
              | "set_status" | "halt_structural" | "reject_finding";
-  status_to_set: "reviewed" | "pending-retro" | "landed"
+  status_to_set: "ready" | "pending-retro" | "landed"
                | "draft-followup" | "unchanged";
   write_target: "design_body" | "worklog" | "new_design_file"
               | "followup_design_file" | "none";
@@ -108,8 +108,8 @@ Rules for writing L1 cases (and the UT fixtures backing them):
 6. **Fixtures are inline strings, not files** — deterministic, diffable in review,
    and reusable verbatim by unit tests that assert the fixture itself is
    well-formed (valid status word, three heads present).
-7. **Minimum corpus:** one triplet per gate transition (draft→reviewed,
-   reviewed→pending-retro, pending-retro→landed), one per routing fork
+7. **Minimum corpus:** one triplet per gate transition (draft→ready,
+   ready→pending-retro, pending-retro→landed), one per routing fork
    (implementation defect vs. bounded correction vs. architecture failure vs. P0
    violation), one for round-budget behavior (round 5 halt vs. round 3 brief
    audit), one for write-target discipline (retro prose → worklog, never design

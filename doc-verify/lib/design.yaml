@@ -10,7 +10,7 @@ module: doc-verify.design
 extends: [doc-verify:artifact]
 rounds: 2
 params:
-  statuses: [draft, ready, reviewed, pending-retro, landed]
+  statuses: [draft, ready, pending-retro, landed]
 oracles:
   falsifies(D, C):
     ask: This verification text names an observable check (a test, a command, or a measurement) that would fail if the claim it protects were false.

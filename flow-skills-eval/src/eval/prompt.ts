@@ -35,7 +35,7 @@ export interface FrozenPromptLock {
   readonly toolSchemaHash: string;
 }
 
-const SKILL_NAMES: readonly SkillName[] = ["flow-common", "flow-grill-review", "flow-retro"];
+const SKILL_NAMES: readonly SkillName[] = ["flow-common", "flow-retro"];
 
 const loadedSkills = await loadSkillDocuments(SKILL_NAMES);
 

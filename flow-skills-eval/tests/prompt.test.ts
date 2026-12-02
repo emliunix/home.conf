@@ -18,7 +18,7 @@ describe("frozen evaluation prompt", () => {
     expect(first.text).toContain("<tier_1_frozen_context>");
     expect(first.text).toContain("<role>Flow lifecycle evaluator</role>");
     expect(first.text).toContain("<task>Decide the single next flow action");
-    expect(first.skillNames).toEqual(["flow-common", "flow-grill-review", "flow-retro"]);
+    expect(first.skillNames).toEqual(["flow-common", "flow-retro"]);
     expect(Object.isFrozen(first)).toBe(true);
     expect(Object.isFrozen(first.skillNames)).toBe(true);
   });
@@ -27,10 +27,8 @@ describe("frozen evaluation prompt", () => {
     const frozen = createFrozenPrompt(FROZEN_EVALUATION_CONTEXT);
 
     expect(frozen.text).toContain('<skill name="flow-common" path="skills/flow-common/SKILL.md"');
-    expect(frozen.text).toContain('<skill name="flow-grill-review" path="skills/flow-grill-review/SKILL.md"');
     expect(frozen.text).toContain('<skill name="flow-retro" path="skills/flow-retro/SKILL.md"');
     expect(frozen.text).toContain("# Flow: Common");
-    expect(frozen.text).toContain("# Flow: Grill Review");
     expect(frozen.text).toContain("# Flow: Retro");
   });
 

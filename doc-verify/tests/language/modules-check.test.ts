@@ -19,7 +19,7 @@ const BASE = `schema_version: 2
 kind: verification-module
 module: base
 params:
-  statuses: [draft, reviewed, landed]
+  statuses: [draft, ready, landed]
 rules:
   top(D, S): core.section(D, S, _), core.depth(D, S, 2)
   goal_section(D, S): top(D, S), core.heading(D, S, 'Goal')
@@ -56,7 +56,7 @@ constraints:
     message: "{S} names no failing check"
 `;
 
-const GOOD = "# D\n\n## Status\n\nreviewed\n\n## Goal\n\nShip it.\n\n## Verification\n\n`pytest -q` fails when the parser drops a field.\n";
+const GOOD = "# D\n\n## Status\n\nready\n\n## Goal\n\nShip it.\n\n## Verification\n\n`pytest -q` fails when the parser drops a field.\n";
 
 async function repository(files: Record<string, string>, rule: string): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "doc-verify-modules-"));
@@ -128,7 +128,7 @@ describe("doc-verify check on design-04 modules", () => {
   });
 
   it("reads the status meta from the Status section and refuses one outside the vocabulary", async () => {
-    const odd = GOOD.replace("reviewed", "selected");
+    const odd = GOOD.replace("ready", "selected");
     const root = await repository({ "modules/base.yaml": BASE, "modules/design.yaml": DESIGN, "design/a.md": odd }, DESIGN_RULE);
     const report = await checkDocuments({ root, mode: { kind: "paths", paths: ["design/a.md"] }, profile: "auto", backend: holds.backend });
     expect(only(report).findings.map((item) => item.message).join("\n")).toContain("status selected is not one of");
@@ -142,7 +142,7 @@ describe("doc-verify check on design-04 modules", () => {
     severity: error
     message: "{D}: the status line is not one word"
 `);
-    const prose = GOOD.replace("reviewed", "Reviewed — nearly done, pending one more look");
+    const prose = GOOD.replace("ready", "Reviewed — nearly done, pending one more look");
     const files = { "modules/base.yaml": oneWord, "modules/design.yaml": DESIGN };
     const bad = await checkDocuments({ root: await repository({ ...files, "design/a.md": prose }, DESIGN_RULE),
       mode: { kind: "paths", paths: ["design/a.md"] }, profile: "auto", backend: holds.backend });
@@ -154,7 +154,7 @@ describe("doc-verify check on design-04 modules", () => {
   });
 
   it("runs a draft on structural constraints only: no judge request", async () => {
-    const draft = GOOD.replace("reviewed", "draft");
+    const draft = GOOD.replace("ready", "draft");
     const root = await repository({ "modules/base.yaml": BASE, "modules/design.yaml": DESIGN, "design/a.md": draft }, DESIGN_RULE);
     const judge = scriptedJudge(() => ({ value: "fails" }));
     const report = await checkDocuments({ root, mode: { kind: "paths", paths: ["design/a.md"] }, profile: "auto", backend: judge.backend });
@@ -173,7 +173,7 @@ describe("doc-verify check on design-04 modules", () => {
   it("reads a goal's status from its title when the rule says status_from: title", async () => {
     expect(titleStatus("# v4 service API — OPEN (2026-09-21)\n")).toBe("open");
     expect(titleStatus("# Routing - CLOSED-GREEN (2026-09-24)\n")).toBe("closed-green");
-    const goalModule = BASE.replace("statuses: [draft, reviewed, landed]", "statuses: [open, blocked, closed-green]");
+    const goalModule = BASE.replace("statuses: [draft, ready, landed]", "statuses: [open, blocked, closed-green]");
     const root = await repository(
       { "modules/goal.yaml": goalModule, "goals/a.md": "# A goal — OPEN (2026-10-01)\n\n## Goal\n\nOne.\n" },
       `  - pattern: goals/*.md
@@ -258,7 +258,7 @@ describe("engine libraries (doc-verify:NAME)", () => {
   });
 
   it("asks doc-verify:design's purpose oracle on promotion only, never on draft", async () => {
-    const decided = `${GOOD.replace("reviewed", "draft")}\n## Decision\n\nOne parser, one field list.\n`;
+    const decided = `${GOOD.replace("ready", "draft")}\n## Decision\n\nOne parser, one field list.\n`;
     const root = await repository({ "design/a.md": decided }, `  - pattern: design/*.md
     artifact_kind: design
     modules: [doc-verify:design]`);
@@ -276,7 +276,7 @@ kind: verification-module
 module: local
 extends: [doc-verify:artifact]
 params:
-  statuses: [reviewed]
+  statuses: [ready]
 `;
     const root = await repository({ "modules/local.yaml": local, "design/a.md": GOOD }, `  - pattern: design/*.md
     artifact_kind: design
