@@ -110,6 +110,73 @@ describe("companion manifests", () => {
     await writeFile(path.join(root, "design/a.yaml"), "verification: [\n");
     await expect(check(root, "draft")).rejects.toThrow("invalid design/a.yaml: malformed YAML");
   });
+
+  it("parses verification.max_oracle_evidence_bytes as the document's cap", () => {
+    const parsed = parseCompanion({
+      path: repoPath("design/a.yaml"),
+      content: contract("design/a.md", "verification:\n  max_oracle_evidence_bytes: 16000\n"),
+      hash: sha256("cap"),
+    });
+    expect(parsed.maxOracleEvidenceBytes).toBe(16000);
+    expect(parsed.legacyVerification).toBe(false);
+  });
+
+  it("rejects unknown keys in a verification block, but a v1-shaped block stays legacy", () => {
+    expect(() => parseCompanion({
+      path: repoPath("design/a.yaml"),
+      content: contract("design/a.md", "verification:\n  max_oracle_bytes: 16000\n"),
+      hash: sha256("unknown-key"),
+    })).toThrow(/Unrecognized key/);
+    expect(() => parseCompanion({
+      path: repoPath("design/a.yaml"),
+      content: contract("design/a.md", "verification:\n  max_oracle_evidence_bytes: 0\n"),
+      hash: sha256("zero-cap"),
+    })).toThrow();
+    // v1 keys take the legacy path even alongside other keys: the dead block is ignored, not refused.
+    const legacy = parseCompanion({
+      path: repoPath("design/a.yaml"),
+      content: contract("design/a.md", "verification:\n  kind: jev-prolog\n  max_oracle_evidence_bytes: 16000\n"),
+      hash: sha256("mixed"),
+    });
+    expect(legacy.legacyVerification).toBe(true);
+    expect(legacy.maxOracleEvidenceBytes).toBeUndefined();
+  });
+
+  it("over-cap oracle evidence warns instead of failing, and the companion cap re-enables judgment", async () => {
+    const root = await fixtureRepository();
+    await writeFile(path.join(root, "modules/design.yaml"), `schema_version: 2
+kind: verification-module
+module: companion.design
+oracles:
+  problem_is_real(D, S):
+    ask: Does this section state a real problem?
+    evidence: core.body(D, S)
+    threshold: 0.5
+    max_bytes: 10
+constraints:
+  problem-real:
+    forall: core.meta(D, kind, design), core.section(D, S, _), core.heading(D, S, 'Problem')
+    require: problem_is_real(D, S)
+    severity: error
+    profiles: [promotion]
+    message: "{S} in {D} is not a real problem"
+`);
+    // The section body is far above 10 bytes: the atom is skipped, the verdict does not degrade,
+    // and a warning names the oracle and the bytes.
+    const skipped = await check(root, "promotion");
+    expect(skipped.verdict).toBe("PASS");
+    const warnings = skipped.artifacts[0]?.warnings ?? [];
+    expect(warnings.map((entry) => entry.ruleId)).toContain("semantic.evidence-over-cap");
+    expect(warnings.find((entry) => entry.ruleId === "semantic.evidence-over-cap")?.message).toContain("above the oracle cap of 10");
+    expect(skipped.artifacts[0]?.semanticCalls).toBe(0);
+
+    // The companion's cap overrides the oracle's: the atom is judged again.
+    await writeFile(path.join(root, "design/a.yaml"), contract("design/a.md", "verification:\n  max_oracle_evidence_bytes: 16000\n"));
+    const judged = await check(root, "promotion");
+    expect(judged.verdict).toBe("PASS");
+    expect(judged.artifacts[0]?.warnings.map((entry) => entry.ruleId) ?? []).not.toContain("semantic.evidence-over-cap");
+    expect(judged.artifacts[0]?.semanticCalls).toBeGreaterThan(0);
+  });
 });
 
 async function fixtureRepository(): Promise<string> {

@@ -13,7 +13,7 @@ import { answersFromStore, demandsFromKeys } from "../kernel/keys.js";
 import { translateProgram, type FactTerm } from "../kernel/translate.js";
 import { BlockedError } from "../types.js";
 import { checkModule, type Constraint, type Literal, type Program, type Rule } from "./checker.js";
-import { constraintReports, decideVerdict, type EngineFailure, type EngineReport } from "./diagnostics.js";
+import { constraintReports, decideVerdict, type EngineFailure, type EngineReport, type ProofNode } from "./diagnostics.js";
 import { documentFacts, type DocumentFacts, type DocumentInput } from "./facts.js";
 import { loadModule, ModuleError } from "./module.js";
 import { askRound, OracleStore, type OracleCache, type OutboundPolicy, type RequestRecord } from "./oracles.js";
@@ -64,11 +64,15 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
   const skipped = compiled.constraints.filter((constraint) => !inProfile(constraint.profiles)).map((constraint) => constraint.id);
 
   const documents = new Map<string, DocumentFacts>();
+  const oracleCaps: Record<string, number> = {};
   for (const document of input.documents) {
     if (documents.has(document.path)) {
       throw new BlockedError(`document ${document.path} is listed twice`);
     }
     documents.set(document.path, documentFacts(document));
+    if (document.maxOracleEvidenceBytes !== undefined) {
+      oracleCaps[document.path] = document.maxOracleEvidenceBytes;
+    }
   }
   const facts = [...documents.values()].flatMap((document) => document.facts) as FactTerm[];
   const store = new OracleStore();
@@ -91,6 +95,7 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
         round, demands, documents, store,
         backend: input.backend, unavailable: input.unavailable, model: input.model, policy: input.policy,
         requestShape: program.requestShape, cache: input.cache,
+        oracleCaps,
       }));
     } catch (error) {
       if (error instanceof PolicyViolationError) {
@@ -130,12 +135,16 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
   //      testing the key alone counts them as asked. `answered === UNKNOWN` is the marker, and it is
   //      the same sentinel a judge uses to say "unknown", which is the distinction that matters:
   //      both are an absence of an answer, and neither can support a `PASS`.
-  const neverSent = oracles.filter((leaf) => leaf.key === "-");
+  // A skipped leaf (over-cap evidence, the consolidation signal) is not part of either incomplete
+  // population: the atom was deliberately not asked, so it cannot silently unevaluate a PASS and
+  // it is not an evaluation failure either. It is reported in `oracleSkips`.
+  const skippedLeaves = oracles.filter((leaf) => leaf.skipped === true);
+  const neverSent = oracles.filter((leaf) => leaf.key === "-" && leaf.skipped !== true);
   // A leaf WITH a real key whose label came back `unknown` was sent and answered nothing usable --
   // either the judge returned no answer, or it answered `unknown`, or the distribution could not
   // decide. `asked` means "the judge produced a usable evaluation", so these are not asked either,
   // but they are not `unasked` -- the judge was reached and asked.
-  const noUsableAnswer = oracles.filter((leaf) => leaf.key !== "-" && leaf.answered === UNKNOWN);
+  const noUsableAnswer = oracles.filter((leaf) => leaf.key !== "-" && leaf.answered === UNKNOWN && leaf.skipped !== true);
   // ⚠ The prefix keys and the leaf atoms are the SAME atom in two spellings -- a raw key reads
   // `m::p('d.md',s)` where the leaf's atom reads `m.p(d.md, s)`. Compare them in one form or the
   // same atom is counted twice. `demandsFromKeys` is the canonicalizer: it yields the host key and
@@ -170,17 +179,18 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
     complete: unasked.length === 0 && unanswered.length === 0 && !halted,
   };
   for (const leaf of oracles) {
-    if (leaf.finding !== undefined) {
+    if (leaf.finding !== undefined && leaf.skipped !== true) {
       findings.push(`${leaf.atom}: ${leaf.finding}`);
     }
   }
+  const oracleSkips = skippedLeaves.map((leaf) => ({ atom: leaf.atom, bytes: leaf.bytes, reason: leaf.finding ?? "evidence above the oracle cap" }));
   for (const [id, rows] of Object.entries(lastReport.unfounded)) {
     for (const row of rows) {
       findings.push(`unfounded ${id}: ${row.atom}`);
     }
   }
 
-  const constraints = halted
+  const constraints: EngineReport["constraints"] = halted
     ? program.constraints.map((constraint) => ({
         id: constraint.id,
         status: "undetermined" as const,
@@ -192,6 +202,24 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
         bindings: [],
       }))
     : constraintReports(program, lastReport, store);
+  // A skip is deliberate, not an evaluation failure: a binding undetermined ONLY because its
+  // oracle atoms were skipped over the evidence cap is waived -- the verdict does not degrade
+  // for it and the consolidation warning is the whole signal. One genuinely unverifiable atom
+  // (unknown from the judge, evidence unresolved) undoes the waiver; a violated binding is
+  // never waived.
+  for (const constraint of constraints) {
+    for (const binding of constraint.bindings) {
+      if (binding.status === "undetermined" && skipWaived(binding.proof)) {
+        binding.waived = true;
+      }
+    }
+    if (constraint.status === "undetermined"
+      && constraint.bindings.length > 0
+      && constraint.bindings.every((binding) => binding.status !== "violated")
+      && constraint.bindings.every((binding) => binding.status !== "undetermined" || binding.waived === true)) {
+      constraint.waived = true;
+    }
+  }
   const { verdict, decidedBy } = decideVerdict(constraints, failure, program.warningThreshold);
   // `doc-verify:verdict/coverage`: a `PASS` asserts that every constraint was evaluated, so it
   // cannot survive an atom that was never asked. An incomplete run with no conclusive failure is
@@ -210,10 +238,39 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
     requests,
     constraints,
     skipped,
+    oracleSkips,
     oracles,
     findings,
     failure,
   };
+}
+
+/**
+ * Whether an undetermined binding is undetermined ONLY because of skipped atoms: every oracle
+ * in its proof is either deliberately skipped or decisive (a real label), at least one is
+ * skipped, and no `unasked` node appears. A binding whose proof names an atom the judge
+ * answered `unknown` on, or could not be asked at all, is not waived.
+ */
+function skipWaived(proof: ProofNode): boolean {
+  let oracles = 0;
+  let skippedCount = 0;
+  let clean = true;
+  const visit = (node: ProofNode): void => {
+    if (node.kind === "unasked") {
+      clean = false;
+    }
+    if (node.oracle !== undefined) {
+      oracles += 1;
+      if (node.oracle.skipped === true) {
+        skippedCount += 1;
+      } else if (node.oracle.label === UNKNOWN || node.oracle.answered === UNKNOWN) {
+        clean = false;
+      }
+    }
+    (node.children ?? []).forEach(visit);
+  };
+  visit(proof);
+  return clean && oracles > 0 && skippedCount > 0;
 }
 
 /** One fresh kernel instance per evaluation (round 7 finding 3). */

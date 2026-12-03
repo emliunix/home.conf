@@ -67,6 +67,7 @@ function proofOracle(store: OracleStore, key: string): ProofOracle | undefined {
     threshold: leaf.threshold,
     round: leaf.round,
     cacheHit: leaf.cacheHit,
+    ...(leaf.skipped === true ? { skipped: true } : {}),
     ...(leaf.finding === undefined ? {} : { finding: leaf.finding }),
     ...(leaf.span === undefined ? {} : { span: leaf.span }),
   };

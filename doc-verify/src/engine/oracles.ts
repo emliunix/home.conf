@@ -50,6 +50,8 @@ export interface OracleLeaf {
   round: number;
   cacheHit: boolean;
   finding: string | undefined;
+  /** The atom was deliberately not asked: its evidence exceeds the effective evidence cap. */
+  skipped?: boolean;
   /** Set for a non-passing atom: the deciding sentence, or the section fallback. */
   span?: OracleSpan;
 }
@@ -127,6 +129,12 @@ export async function askRound(input: {
    */
   requestShape: RequestShape;
   cache: OracleCache | undefined;
+  /**
+   * Per-document oracle evidence cap overrides (the companion's
+   * `verification.max_oracle_evidence_bytes`), keyed by document path. A document's override
+   * replaces the oracle's own `max_bytes`; there is no project-global layer.
+   */
+  oracleCaps?: Record<string, number>;
 }): Promise<RequestRecord[]> {
   const byDocument = new Map<string, Prepared[]>();
   // Non-passing atoms whose main answer came from the cache still need a span: their follow-up
@@ -145,8 +153,14 @@ export async function askRound(input: {
       continue;
     }
     const bytes = Buffer.byteLength(evidence.text);
-    if (oracle.maxBytes !== undefined && bytes > oracle.maxBytes) {
-      throw new BlockedError(`evidence for ${demand.key} is ${String(bytes)} bytes, above max_bytes ${String(oracle.maxBytes)}`);
+    // The cap is a size heuristic, not a firewall: over-cap evidence means the document is due
+    // for consolidation, so the atom is skipped (warning-level) rather than blocking the round.
+    // The project-policy cap (`policy.maxEvidenceBytes`) stays a hard `BlockedError` in
+    // `partitionBatches`/`enforceOutboundPolicy` -- that one is the privacy/cost boundary.
+    const effectiveCap = input.oracleCaps?.[documentId] ?? oracle.maxBytes;
+    if (effectiveCap !== undefined && bytes > effectiveCap) {
+      input.store.leaves.set(demand.key, skippedLeaf(demand, question, options, input.round, bytes, effectiveCap));
+      continue;
     }
     const key = evidenceKey(demand.key);
     const clash = usedKeys.get(key);
@@ -538,6 +552,20 @@ function unaskedLeaf(demand: Demand, question: string, options: string[], round:
   return {
     key: "-", atom: demand.atom, question, sections: [], bytes: 0, label: UNKNOWN, answered: UNKNOWN, options,
     distribution: [], threshold: demand.oracle.threshold, round, cacheHit: false, finding,
+  };
+}
+
+/**
+ * An atom whose evidence exceeds the effective cap: never sent, by design. The reason names the
+ * consolidation signal -- definitions belong in one of contract/model/properties, the others
+ * reference by id; a per-document cap override is the deliberate response for genuinely dense
+ * documents, not the default escape.
+ */
+function skippedLeaf(demand: Demand, question: string, options: string[], round: number, bytes: number, cap: number): OracleLeaf {
+  return {
+    key: "-", atom: demand.atom, question, sections: [], bytes, label: UNKNOWN, answered: UNKNOWN, options,
+    distribution: [], threshold: demand.oracle.threshold, round, cacheHit: false, skipped: true,
+    finding: `evidence is ${String(bytes)} bytes, above the oracle cap of ${String(cap)}; the atom is skipped: consolidate the document (definitions belong in one place, others reference by id) or raise verification.max_oracle_evidence_bytes in the document's companion`,
   };
 }
 

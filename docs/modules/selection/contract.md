@@ -7,7 +7,7 @@ govern each, and what source the run reads.
 
 | Module | Exports | Rule callers rely on |
 |---|---|---|
-| `doc-verify/src/config.ts` | `parseConfig`, `parseCompanion`, `documentRuleFor`, `documentTraceFor`, `MIGRATION_HINT` | a rule names a `pattern`, an `artifact_kind`, default `modules` and optional `types:`; a companion names its `document` (`kind`, optional `status`, optional `type`) |
+| `doc-verify/src/config.ts` | `parseConfig`, `parseCompanion`, `documentRuleFor`, `documentTraceFor`, `MIGRATION_HINT` | a rule names a `pattern`, an `artifact_kind`, default `modules` and optional `types:`; a companion names its `document` (`kind`, optional `status`, optional `type`) and may carry `verification.max_oracle_evidence_bytes`, replacing the oracles' `max_bytes` for that document alone |
 | `doc-verify/src/selection.ts` | `resolveDocumentSelector`, `documentSelectorTrace` | ordered, last match wins; `exclude: true` removes a document |
 | `doc-verify/src/snapshot.ts` | `captureSnapshots`, `SnapshotMode`, `MissingBlobError` | a run pins a baseline and a candidate id; the candidate is the staged index, a revision range, the named paths, or the tree; the run checks the diff's affected set, and each checked document reports its `impactPath` from a changed file |
 | `doc-verify/src/dependencies.ts` | `observeDocument`, `DependencyIndex`, `inventoryExists` | a check reads the repository only through `DocumentInput` (`exists`, `files`, `readTarget`, `resolveSpec`), with `exists` answered by `inventoryExists`; a read outside it is invisible to the affected set |

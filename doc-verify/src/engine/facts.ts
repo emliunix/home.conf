@@ -22,6 +22,12 @@ export interface DocumentInput {
   markdown: string;
   /** `meta(D, Key, Value)` facts from the companion's `document` block. */
   meta?: Record<string, string>;
+  /**
+   * The document's oracle evidence cap (the companion's
+   * `verification.max_oracle_evidence_bytes`), replacing every oracle's `max_bytes` for this
+   * document. Absent means the module's per-oracle caps apply.
+   */
+  maxOracleEvidenceBytes?: number;
   /** Section ids selected by the CLI or profile; every section when absent. */
   selected?: string[];
   /**

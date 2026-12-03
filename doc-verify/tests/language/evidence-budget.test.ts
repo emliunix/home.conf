@@ -1,5 +1,11 @@
 // Task #196: the migrated v2 item caps must be calibrated for the v2 EVIDENCE SHAPE.
 //
+// 2026-12 ruling: the oracle cap is a size heuristic, not a firewall. Evidence over the cap is
+// SKIPPED with a consolidation warning and the verdict does not degrade for the skipped atom --
+// the documented response is deduplication first, a per-document cap override second. What
+// still BLOCKs is the outbound budget of `partitionBatches` (policy max_evidence_bytes / the
+// judge's state ceiling), which is the privacy/cost boundary, not the size heuristic.
+//
 // WHY THIS CASE EXISTS. The v2 migration changed a `combined` item's evidence from v1's OWN prose
 // (`ownSegments`; `rubric.ts` never read the declared `source`) to the FULL SECTION SUBTREE
 // (`core.present/3` -> `unionEvidence` -> `section.content`). The caps came across unchanged, so the
@@ -64,7 +70,7 @@ constraints:
 type Outcome = { report: EngineReport; failure: string | undefined; evidenceBytes: number };
 
 async function run(markdown: string, maxBytes: number, policyCap = 48_000): Promise<Outcome> {
-  const { backend, requests } = scriptedJudge(() => ({ value: "supported" }));
+  const { backend, requests } = scriptedJudge(() => ({ value: "holds" }));
   const report = await runProgram({
     moduleYaml: moduleYaml(maxBytes),
     documents: [{ path: DOC_PATH, markdown, meta: { kind: "design" } }],
@@ -87,32 +93,69 @@ describe("the v2 item cap bounds the rendered union evidence (#196)", () => {
     expect(evidenceBytes).toBeGreaterThan(29_000);
   });
 
-  it("BLOCKs a union above the calibrated cap, naming max_bytes rather than the item", async () => {
+  it("skips a union above the calibrated cap -- waived, warning-level, never BLOCKED", async () => {
     const { report, failure, evidenceBytes } = await run(documentWith(33_000), CAP);
-    expect(report.verdict).toBe("BLOCKED");
-    expect(failure).toContain("above max_bytes 32000");
+    expect(failure).toBeUndefined();
+    expect(report.verdict).not.toBe("BLOCKED");
+    expect(report.verdict).not.toBe("NO-GO");
+    expect(report.oracleSkips).toHaveLength(1);
+    expect(report.oracleSkips[0]?.bytes).toBeGreaterThan(CAP);
+    expect(report.oracleSkips[0]?.reason).toContain("above the oracle cap of 32000");
+    const constraint = report.constraints.find((entry) => entry.id === "statements");
+    expect(constraint?.waived).toBe(true);
+    expect(report.coverage.complete).toBe(true);
     expect(report.requests).toHaveLength(0);
     expect(evidenceBytes).toBe(0);
   });
 
-  it("still BLOCKs the same section under the OLD 16,000 cap: the removal-red", async () => {
-    // ⚠⚠ THE REMOVAL-RED, AND IT IS THE POINT OF THE CARD. 30,000 B is a REAL governed size
-    // (`design/124`'s verification-design measures 30,928 B) and under the inherited cap it is
-    // BLOCKED. A case that only ever saw the calibrated cap cannot show the defect it fixes: this
-    // row is what fails if someone restores 16,000, and it is deliberately identical to row 1 except
-    // for the cap.
-    const { report, failure } = await run(documentWith(30_000), 16_000);
-    expect(report.verdict).toBe("BLOCKED");
-    expect(failure).toContain("above max_bytes 16000");
+  it("keeps other demands verifying normally when one atom is over cap", async () => {
+    // The skip is per-atom, not per-round: the pre-skip BLOCKED error aborted the whole round, so
+    // every sibling atom went unasked. Now the round continues and the verdict cannot degrade
+    // for the skip alone.
+    const { report } = await run(documentWith(30_000), 16_000);
+    expect(report.verdict).not.toBe("BLOCKED");
+    expect(report.verdict).not.toBe("NEEDS-REVIEW");
+    expect(report.oracleSkips).toHaveLength(1);
+    expect(report.oracleSkips[0]?.reason).toContain("above the oracle cap of 16000");
+  });
+
+  it("a per-document cap override replaces the oracle cap, so the atom is judged again", async () => {
+    // Precedence: companion verification.max_oracle_evidence_bytes over the module's max_bytes.
+    const { backend, requests } = scriptedJudge(() => ({ value: "holds" }));
+    const report = await runProgram({
+      moduleYaml: moduleYaml(CAP),
+      documents: [{ path: DOC_PATH, markdown: documentWith(30_000), meta: { kind: "design" }, maxOracleEvidenceBytes: 33_000 }],
+      backend,
+      model: "jev-test",
+      policy: { maxEvidenceBytes: 48_000, forbiddenLiterals: [] },
+    });
+    expect(report.oracleSkips).toHaveLength(0);
+    expect(report.verdict).toBe("PASS");
+    expect(requests.length).toBeGreaterThan(0);
+  });
+
+  it("an override BELOW the oracle cap applies too: replacement, not a ceiling", async () => {
+    // The rule is "companion wins": a document author who lowers the cap still gets the skip
+    // semantics. Min/max layering would make the override meaningless upward.
+    const { report } = await run(documentWith(30_000), CAP);
+    expect(report.oracleSkips).toHaveLength(0);
+    const lowered = await runProgram({
+      moduleYaml: moduleYaml(CAP),
+      documents: [{ path: DOC_PATH, markdown: documentWith(30_000), meta: { kind: "design" }, maxOracleEvidenceBytes: 16_000 }],
+      backend: scriptedJudge(() => ({ value: "holds" })).backend,
+      model: "jev-test",
+      policy: { maxEvidenceBytes: 48_000, forbiddenLiterals: [] },
+    });
+    expect(lowered.oracleSkips).toHaveLength(1);
   });
 
   it("keeps the cap BELOW the judge's state ceiling, so the cap is the binding rule", async () => {
     // ⚠⚠ THE BOUNDARY THE CARD REQUIRES RECORDED. The engine also compares the rendered state against
     // `min(policy.maxEvidenceBytes, stateTokenBudget)` and reports the tighter one. The cap must sit
-    // at or below that ceiling, or a section can clear the item cap and still BLOCK under a message
-    // naming the JUDGE instead of the corpus -- a blocker whose text does not point at the cap at all.
-    // Raising the item cap to 48,000 here therefore changes the FAILURE, not the verdict: the same
-    // 33,000-byte section blocks, and the message names the state budget. That is why the calibration
+    // at or below that ceiling, or a section can clear the item cap (or its skip) and still hit the
+    // outbound budget -- the privacy/cost firewall that DOES hard-fail. Raising the item cap to
+    // 48,000 here therefore exercises the budget, not the cap: the same 33,000-byte section is under
+    // the oracle cap yet blocks, and the message names the state budget. That is why the calibration
     // is a CAP DERIVATION, not "raise the number".
     const { report, failure } = await run(documentWith(33_000), 48_000, 48_000);
     expect(report.verdict).toBe("BLOCKED");

@@ -130,8 +130,10 @@ export const companionSchema = z.object({
   kind: z.literal("document-contract"),
   document: documentMetadataSchema,
   /**
-   * A v1 strategy block. It is ignored: what verifies a document is its rule's `modules`. The
-   * checker reports a `metadata.legacy-verification` warning so the dead block can be removed.
+   * Either the document's verification knobs (`max_oracle_evidence_bytes`) or a v1 strategy
+   * block. A v1 block (one with `kind` or `inherits`, or any non-object) is ignored: what
+   * verifies a document is its rule's `modules`, and the checker reports a
+   * `metadata.legacy-verification` warning so the dead block can be removed.
    */
   verification: z.unknown().optional(),
 }).loose();
@@ -146,6 +148,12 @@ export interface CompanionMetadata {
     type?: string;
     depends_on?: RepoPath[];
   };
+  /**
+   * The document's oracle evidence cap, replacing every oracle's `max_bytes` for this document
+   * (`verification.max_oracle_evidence_bytes`). Over-cap evidence skips the oracle atom with a
+   * consolidation warning; the cap is the deliberate response for genuinely dense documents.
+   */
+  maxOracleEvidenceBytes?: number;
   /** The companion still carries a v1 `verification:` block, which is ignored. */
   legacyVerification: boolean;
 }
@@ -165,11 +173,13 @@ export function parseCompanion(blob: TextBlob): CompanionMetadata {
   if (parsed.data.document.path !== expectedDocument) {
     throw new UsageError(`invalid ${blob.path}: document.path must be ${expectedDocument}`);
   }
+  const verification = parseVerificationBlock(blob.path, parsed.data.verification);
   const { depends_on: dependsOn } = parsed.data.document;
   return {
     schema_version: parsed.data.schema_version,
     kind: parsed.data.kind,
-    legacyVerification: parsed.data.verification !== undefined,
+    legacyVerification: verification.legacy,
+    ...(verification.cap === undefined ? {} : { maxOracleEvidenceBytes: verification.cap }),
     document: {
       path: repoPath(parsed.data.document.path),
       kind: parsed.data.document.kind,
@@ -178,4 +188,32 @@ export function parseCompanion(blob: TextBlob): CompanionMetadata {
       ...(dependsOn === undefined ? {} : { depends_on: dependsOn.map(repoPath) }),
     },
   };
+}
+
+/**
+ * The companion's `verification:` block. A v1 strategy block is any non-object, or an object
+ * carrying the v1 keys `kind`/`inherits`; it is ignored with a warning. Otherwise the block is
+ * strict: `max_oracle_evidence_bytes` (a positive integer) is the only key, and any other key
+ * is a usage error naming the block.
+ */
+function parseVerificationBlock(file: string, value: unknown): { legacy: boolean; cap?: number } {
+  if (value === undefined) {
+    return { legacy: false };
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value) || "kind" in value || "inherits" in value) {
+    return { legacy: true };
+  }
+  const parsed = z.object({
+    /**
+     * The document's oracle evidence cap in bytes, replacing every oracle's `max_bytes`. Over-cap
+     * evidence is skipped with a consolidation warning, never a hard failure; raise this only for
+     * a genuinely dense document -- the first response to the warning is deduplication.
+     */
+    max_oracle_evidence_bytes: z.number().int().positive().optional(),
+  }).strict().safeParse(value);
+  if (!parsed.success) {
+    throw new UsageError(`invalid ${file}: verification: ${z.prettifyError(parsed.error)}`);
+  }
+  const cap = parsed.data.max_oracle_evidence_bytes;
+  return cap === undefined ? { legacy: false } : { legacy: false, cap };
 }
