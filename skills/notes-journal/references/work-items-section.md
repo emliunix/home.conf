@@ -87,17 +87,16 @@ topic and offloads verbose backing material behind clean hyperlinks.
 ## Harvesting Lody sessions (when syncing session activity)
 
 - Query Lody MCP `lody_session_list` with `updatedAfter` set to the `UTC window:` start
-  printed by `works_map.py harvest` (e.g., CST `00:00` = prior day `16:00Z`), paginating
+  printed by `populate_from_nmem.py` (e.g., CST `00:00` = prior day `16:00Z`), paginating
   `nextCursor`; pull individual session findings with `lody_session_history`.
 - When linking a Lody session, prefer `[@Session Title](lody://session/<uuid>?workspace=<wid>)`
   when the workspace id is known (e.g. from existing links in the vault);
-  `lody://session/<uuid>` without `?workspace=` is also valid per `works_map.py lint`.
-- `--verify-uris` resolves `nowledgemem://` URIs, including any inside `## Work item - <topic>` sections.
-  `lody://` URIs are format-checked only.
+  `lody://session/<uuid>` without `?workspace=` is also valid per `modules/daily.yaml`.
+- `modules/daily.yaml` validates both `nowledgemem://` and `lody://` URI shapes deterministically.
 
 ## Style corpus
 
-`references/corpus/` holds renderings in this style, all verified by `test_works_map.py`:
+`references/corpus/` holds renderings in this style:
 
 - `work-items-compact.md` — minimal floor: tight handles + concrete anchors + plain-text item.
 - `work-items-annotated.md` — authentic human working-memory voice (mental models, open questions, recall breadcrumbs).

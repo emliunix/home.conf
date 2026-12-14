@@ -27,10 +27,10 @@ Never duplicate blow-by-blow findings between `## Work map` and `## Work item - 
 1. **Harvest the local day's `nmem` activity** (handles UTC-to-local day boundaries, paginates to the tail of long-lived agent threads instead of reading stale `--offset 0` messages, strips tool-call noise, suppresses stale titles/summaries, and surfaces unsynced CLI/MCP memories):
 
    ```bash
-   python3 scripts/works_map.py harvest --date YYYY-MM-DD [--tz +08:00] [--json]
+   python3 scripts/populate_from_nmem.py --date YYYY-MM-DD [--tz +08:00] [--json]
    ```
 
-   Run that from this skill directory, or pass the path to `scripts/works_map.py`.
+   Run that from this skill directory, or pass the path to `scripts/populate_from_nmem.py`.
 
 2. **Read `Daily/YYYY-MM-DD.md` if it already exists.** Preserve user-authored topics, wording, questions, indentation, and checkboxes verbatim; attach new briefs or `AGENT:` updates in place rather than clobbering manual structure.
 
@@ -38,16 +38,14 @@ Never duplicate blow-by-blow findings between `## Work map` and `## Work item - 
 
 4. **Maintain the `## Work item - <topic>` sections** following [references/work-items-section.md](references/work-items-section.md) and the style corpus in [references/corpus/](references/corpus/). Reconcile strictly: keep human wording, questions, indentation, and checkboxes verbatim; never re-indent untouched siblings.
 
-5. **Run both validators** from the vault and fix every error before finishing:
+5. **Run the `doc-verify` gate** from the vault and fix every error before finishing:
 
    ```bash
-   python3 scripts/works_map.py lint Daily/YYYY-MM-DD.md --verify-uris
    doc-verify check --paths Daily/YYYY-MM-DD.md --profile draft
+   doc-verify check --paths Daily/YYYY-MM-DD.md --profile promotion
    ```
 
-   `doc-verify` runs in the vault. The vault's `.doc-verify.yaml` must select this skill's document type by a path inside that repository.
-
-   Their responsibilities are defined under [Validation ownership](#validation-ownership).
+   `doc-verify` runs in the vault against the vault's configured copy of `modules/daily.yaml` (see [Validation ownership](#validation-ownership)).
 
 The Obsidian scaffold is [templates/Daily Note.md](templates/Daily%20Note.md). Copy it to the vault's `Templates/Daily Note.md`.
 
@@ -107,7 +105,7 @@ The single `## Work map` is the **topic index with key briefs only**: every subs
 3. **Link evidence with `nowledgemem://`.**
    - Primary: `[keywords](nowledgemem://thread/<thread-id>)`. Link the root when one thread owns the tree; link child bullets when sub-steps belong to different threads.
    - Fallback for unsynced CLI/MCP/Library workflows: `[keywords](nowledgemem://memory/<memory-id>)`. Do not invent a thread URI.
-   - Every root topic must contain at least one Nowledge Mem link on the root or a key brief child, and every URI must pass `lint --verify-uris`.
+   - Every root topic must contain at least one Nowledge Mem link on the root or a key brief child, pointing to a valid `nowledgemem://thread/<id>`, `nowledgemem://memory/<id>`, or `nowledgemem://source/<id>` URI.
 4. **Write lowercase keyword phrases**, normally 2–8 words with a hard limit of 10. Use no sentence-ending period. Keep uncertainty and open checks visible rather than narrating them as completed work.
 5. **Never point with a line number or an index range.** A line number is not a name, and it moves. Point with a section name, a symbol name, or a content digest. Measurements stay (`10–15%`, `30B`). `L27–L54` failed; **shared middle layers** was already enough.
 
@@ -147,23 +145,26 @@ Each `## Work item - <topic>` section records **info + updates** for one active 
 - **Human writes** info, thoughts, questions, session links, and work framing. Preserve these verbatim during reconciliation.
 - **Agent writes** concise updates — findings, verification results, concrete outcomes, and backing links — prefixed `AGENT:` and nested under the owning info/session bullet (or at level 0 if it applies to the whole work item).
 - **Checkboxes stay sparse and owned**: bare `[x]` / `[ ]` is human-owned; `[x] AGENT:` / `[ ] AGENT:` is agent-flagged. Put the checkbox before `AGENT:`.
-- **Use dense, specific language**: name contextually well-known specifics, avoid orphaned shorthand and unanchored counts, and target at most 12 words for facts and findings. Lint warns above 20 words and errors above 30.
+- **Use dense, specific language**: name contextually well-known specifics, avoid orphaned shorthand and unanchored counts, and target at most 12 words for facts and findings (`modules/daily.yaml` errors above 30 words).
 - **Fold detail behind clean hyperlinks** of any clean scheme (`lody://`, `nowledgemem://`, `https://`, `file://`, relative paths, or wikilinks). Plain-text human thoughts need no link.
 - Follow [references/work-items-section.md](references/work-items-section.md) for the full co-authorship and style contract.
 
 ## Validation ownership
 
-The skill is the policy source. Validators translate that policy without independently inventing new rules:
+The skill is the policy source; `modules/daily.yaml` (`notes-journal.daily`, verified by `daily.mutations.yaml`) is the sole automated validator, while `scripts/populate_from_nmem.py` handles local-day `nmem` harvesting only:
 
-- **`notes-journal.daily`** owns the emitted heading hierarchy, section cardinality and order (one `## Work map` followed by zero or more `## Work item - <topic>`), repository references, and promotion oracles scoped separately to `Work map` and each `Work item - <topic>`. The type is `modules/daily.yaml` in this skill. It extends `doc-verify:references` and is not an engine library. A vault selects it with a document rule:
+- **`notes-journal.daily` (`modules/daily.yaml`)** extends `doc-verify:references` and uses `doc-verify`'s `core.item*` and `matches/2` primitives to own:
+  - **Heading hierarchy & uniqueness**: exactly one ISO-dated `# YYYY-MM-DD` H1, one `## Work map`, zero or more trailing unique `## Work item - <topic>` sections, no deeper headings or stray H2s.
+  - **Bullet-tree invariants (`core.item*`)**: no bullets outside `Work map`/`Work item`, non-empty sections, `Work map` max depth ≤ 2, root-tree `nowledgemem://` link coverage, and checkboxes and `lody://` links restricted to `Work item - <topic>`.
+  - **Inline hygiene & URI shape (`core.item_text`, `core.item_link`, `matches/2`)**: no empty bullets, raw UUIDs, bare URLs, `HH:MM` clock timestamps, inline `nmem:<id>` tags, or `Work map` prose periods; word caps (≤ 10 in `Work map`, ≤ 30 in `Work item`); valid `nowledgemem://` and `lody://` URI shapes and allowed `Work map` link schemes.
+  - **Repository references & promotion oracles**: link/path resolution via `doc-verify:references`, plus `work_map_briefs` and `work_item_outline` judge oracles on `--profile promotion`.
 
-  ```yaml
-  - pattern: Daily/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md
-    artifact_kind: daily
-    modules: [skills/notes-journal/modules/daily.yaml]
-  ```
+A vault selects it with a repository-local path in `.doc-verify.yaml` (copying `modules/daily.yaml` into `doc-verify/modules/daily.yaml` when the skill does not live in the vault):
 
-  The `modules` path is relative to the repository `doc-verify` is checking. The engine refuses a path that leaves that repository, so a notes vault that does not contain this skill keeps its own copy of `modules/daily.yaml` and points the rule at that copy.
-- **`works_map.py lint`** owns frontmatter and H1/date agreement, pre-root and out-of-section content, section-local bullet grammar, exact indentation, `Work map` max-depth (2 levels), non-empty sections, unique work-item headings, keyword density, forbidden inline content, URI shape, and Nowledge Mem resolution.
+```yaml
+- pattern: Daily/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md
+  artifact_kind: daily
+  modules: [doc-verify/modules/daily.yaml]
+```
 
-The two commands are one required gate. Neither replaces the other. Promotion-profile oracles additionally require an available judge; draft verification does not claim to evaluate semantic style.
+Promotion-profile oracles additionally require an available judge; draft verification checks every deterministic rule above without calling the judge.

@@ -1,0 +1,191 @@
+# Mutation table for notes.daily (doc-verify/modules/daily.yaml).
+# Every structural, bullet-tree, inline-hygiene, and URI-shape constraint has a
+# deterministic kill row; the two promotion oracles have judge-leg kill rows;
+# keep rows verify valid edge cases (ports, filenames, child nmem links) stay PASS.
+schema_version: 1
+kind: mutation-table
+document: tests/fixtures/2026-12-14.md
+module: modules/daily.yaml
+artifact_kind: daily
+constraints:
+  - daily-no-bare-url
+  - daily-no-checkbox-outside-work-item
+  - daily-no-deep-heading
+  - daily-no-empty-bullet
+  - daily-no-inline-nmem-tag
+  - daily-no-lody-outside-work-item
+  - daily-no-raw-uuid
+  - daily-no-stray-h2
+  - daily-no-stray-items
+  - daily-no-timestamp
+  - daily-no-unnamed-h2
+  - daily-one-root
+  - daily-one-work-map
+  - daily-root-is-date
+  - daily-unique-work-item-headings
+  - daily-valid-lody-uri
+  - daily-valid-nowledgemem-uri
+  - daily-work-item-max-words
+  - daily-work-item-nonempty
+  - daily-work-item-outline
+  - daily-work-item-trailing
+  - daily-work-map-allowed-schemes
+  - daily-work-map-briefs
+  - daily-work-map-max-depth
+  - daily-work-map-max-words
+  - daily-work-map-no-prose-period
+  - daily-work-map-nonempty
+  - daily-work-map-root-has-nmem
+rows:
+  - id: M1
+    kind: kill
+    expect: daily-one-root
+    from: "# 2026-12-14\n"
+    to: "# 2026-12-14\n\n# 2026-12-15\n"
+  - id: M2
+    kind: kill
+    expect: daily-root-is-date
+    from: "# 2026-12-14\n"
+    to: "# Daily Notes\n"
+  - id: M3
+    kind: kill
+    expect: daily-one-work-map
+    from: "## Work map\n"
+    to: "## Work map\n\n- **placeholder** [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000010)\n\n## Work map\n"
+  - id: M4
+    kind: kill
+    expect: daily-no-deep-heading
+    from: "## Work item - vault templates\n"
+    to: "### Sub-heading under work item\n"
+  - id: M5
+    kind: kill
+    expect: daily-no-stray-h2
+    from: "# 2026-12-14\n"
+    to: "## Stray preamble section\n\n# 2026-12-14\n"
+  - id: M6
+    kind: kill
+    expect: daily-no-unnamed-h2
+    from: "## Work item - vault templates\n"
+    to: "## Random notes\n"
+  - id: M7
+    kind: kill
+    expect: daily-work-item-trailing
+    from: "## Work map\n"
+    to: "## Work item - early topic\n\n- early note\n\n## Work map\n"
+  - id: M8
+    kind: kill
+    expect: daily-unique-work-item-headings
+    from: "## Work item - vault templates\n"
+    to: "## Work item - typed list-item verification\n"
+  - id: M9
+    kind: kill
+    expect: daily-no-stray-items
+    from: "# 2026-12-14\n"
+    to: "# 2026-12-14\n\n- stray bullet directly under H1\n"
+  - id: M10
+    kind: kill
+    expect: daily-work-map-nonempty
+    from: "## Work map\n\n- **`doc-verify`** typed list-item rules [thread](nowledgemem://thread/00000000-0000-4000-8000-000000000001)\n  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n  - `Work map` depth and link checks **enforced** [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000002)\n- **`notes-2026-12`** pure vault cleanup\n  - removed code scaffolding, *templates kept* [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000003)\n"
+    to: "## Work map\n\n"
+  - id: M11
+    kind: kill
+    expect: daily-work-item-nonempty
+    from: "## Work item - vault templates\n\n- keep `Templates/Daily Note.md` aligned with `notes-journal`\n  - [ ] AGENT: check Obsidian template sync *next pass*\n"
+    to: "## Work item - vault templates\n\n"
+  - id: M12
+    kind: kill
+    expect: daily-work-map-max-depth
+    from: "  - `Work map` depth and link checks **enforced** [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000002)\n"
+    to: "  - `Work map` depth and link checks **enforced** [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000002)\n    - third-level detail belongs in Work item\n"
+  - id: M13
+    kind: kill
+    expect: daily-work-map-root-has-nmem
+    from: "  - removed code scaffolding, *templates kept* [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000003)\n"
+    to: "  - removed code scaffolding, *templates kept*\n"
+  - id: M14
+    kind: kill
+    expect: daily-no-checkbox-outside-work-item
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - [ ] `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+  - id: M15
+    kind: kill
+    expect: daily-no-lody-outside-work-item
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - [@session](lody://session/00000000-0000-4000-8000-000000000009?workspace=localworkspace)\n"
+  - id: M16
+    kind: kill
+    expect: daily-no-empty-bullet
+    from: "  - [ ] AGENT: check Obsidian template sync *next pass*\n"
+    to: "  - [x]\n"
+  - id: M17
+    kind: kill
+    expect: daily-no-raw-uuid
+    from: "  - [ ] AGENT: check Obsidian template sync *next pass*\n"
+    to: "  - [ ] AGENT: inspect 00000000-0000-4000-8000-000000000099\n"
+  - id: M18
+    kind: kill
+    expect: daily-no-bare-url
+    from: "  - [ ] AGENT: check Obsidian template sync *next pass*\n"
+    to: "  - [ ] AGENT: check https://example.com/docs\n"
+  - id: M19
+    kind: kill
+    expect: daily-no-timestamp
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - 11:48 `daily.yaml` **wired** with mutation tables\n"
+  - id: M20
+    kind: kill
+    expect: daily-no-inline-nmem-tag
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - `daily.yaml` **wired** `nmem:0b0afa21`\n"
+  - id: M21
+    kind: kill
+    expect: daily-work-map-max-words
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - agent investigated the gateway timeout and deployed a thirty minute wrapper fix\n"
+  - id: M22
+    kind: kill
+    expect: daily-work-item-max-words
+    from: "  - [ ] AGENT: check Obsidian template sync *next pass*\n"
+    to: "  - [ ] AGENT: one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty\n"
+  - id: M23
+    kind: kill
+    expect: daily-work-map-no-prose-period
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - `daily.yaml` **wired** with mutation tables.\n"
+  - id: M24
+    kind: kill
+    expect: daily-valid-nowledgemem-uri
+    from: "  - `Work map` depth and link checks **enforced** [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000002)\n"
+    to: "  - `Work map` depth and link checks **enforced** [mem](nowledgemem://unknown/00000000-0000-4000-8000-000000000002)\n"
+  - id: M25
+    kind: kill
+    expect: daily-valid-lody-uri
+    from: "- [@Build doc-verify item facts](lody://session/00000000-0000-4000-8000-000000000004?workspace=localworkspace)\n"
+    to: "- [@Build doc-verify item facts](lody://session/not-a-uuid)\n"
+  - id: M26
+    kind: kill
+    expect: daily-work-map-allowed-schemes
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - `daily.yaml` **wired** [runbook](file:///tmp/runbook.md)\n"
+  - id: M27
+    kind: kill
+    leg: judge
+    expect: daily-work-map-briefs
+    from: "- **`doc-verify`** typed list-item rules [thread](nowledgemem://thread/00000000-0000-4000-8000-000000000001)\n  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n  - `Work map` depth and link checks **enforced** [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000002)\n"
+    to: "- agent seat one activity log [thread](nowledgemem://thread/00000000-0000-4000-8000-000000000001)\n  - opened terminal and ran build\n  - read five files then ran tests again\n"
+  - id: M28
+    kind: kill
+    leg: judge
+    expect: daily-work-item-outline
+    from: "- [@Build doc-verify item facts](lody://session/00000000-0000-4000-8000-000000000004?workspace=localworkspace)\n  - check whether `daily.yaml` catches depth, URI, and inline leaks deterministically\n  - [x] AGENT: **verified** deterministic `core.item*` rules in `daily.yaml` [mem](nowledgemem://memory/00000000-0000-4000-8000-000000000005)\n"
+    to: "- Status: Completed\n  - The assistant successfully investigated the repository, ran all scripts, and is now waiting for the user to review the status report.\n"
+  - id: K1
+    kind: keep
+    note: "IP:port endpoints and filename extensions stay PASS without triggering timestamp or prose-period rules"
+    from: "  - `typed-items.yaml` and `daily.yaml` **wired** with mutation tables\n"
+    to: "  - verify `192.168.50.11:3425` and `pele-artifact-test.md`\n"
+  - id: K2
+    kind: keep
+    note: "child nowledgemem link satisfies root-tree requirement and scheme-agnostic links stay valid in Work item"
+    from: "  - [ ] AGENT: check Obsidian template sync *next pass*\n"
+    to: "  - [ ] AGENT: check Obsidian template sync [docs](https://example.com/guide) and [[Daily Note]]\n"

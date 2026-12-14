@@ -1,11 +1,10 @@
-# notes-journal.daily — Daily/YYYY-MM-DD.md.
-# The document type for this skill. It is not an engine library: a vault selects
-# this file by repository path. It extends doc-verify:references for link checks.
-# One dated H1 owns a required "## Work map" and zero or more trailing
-# "## Work item - <topic>" sections. This module owns that hierarchy,
-# repository references, and section-local promotion oracles. works_map.py lint
-# owns frontmatter/H1 dates, pre-root content, section-local bullets, indentation,
-# Work map max depth, unique/non-empty work items, and nowledgemem URI validation.
+# notes.daily — project-custom verification module for Daily/YYYY-MM-DD.md.
+# Extends doc-verify:references for repository link checks and uses doc-verify's
+# core.item* and matches/2 primitives to own the daily journal contract without
+# external Python linters: dated H1, Work map + trailing unique Work item sections,
+# bullet-tree depth/non-emptiness/scoping, inline hygiene (empty bullets, raw UUIDs,
+# bare URLs, HH:MM timestamps, raw nmem:<id> tags, word caps, prose periods),
+# URI shape validation, and section-local promotion oracles.
 schema_version: 2
 kind: verification-module
 module: notes-journal.daily
@@ -48,6 +47,26 @@ rules:
   unnamed_h2(D, S): journal_child(D, S), core.depth(D, S, 2), not work_map(D, S), not work_item(D, S)
   too_deep(D, S): core.depth(D, S, N), N > 2
   work_item_before_work_map(D, S): work_map(D, W), work_item(D, S), core.order(D, W, WN), core.order(D, S, SN), SN < WN
+  duplicate_work_item(D, S2, H): work_item(D, S1), work_item(D, S2), core.heading(D, S1, H), core.heading(D, S2, H), core.order(D, S1, N1), core.order(D, S2, N2), N1 < N2
+  section_item(D, S, I): core.item(D, S, I, _, _)
+  stray_item(D, S, I, Line): core.item(D, S, I, _, Line), not work_map(D, S), not work_item(D, S)
+  work_map_item(D, S, I, Line): work_map(D, S), core.item(D, S, I, _, Line)
+  work_map_root(D, S, I, Line): work_map(D, S), core.item(D, S, I, root, Line)
+  work_item_bullet(D, S, I, Line): work_item(D, S), core.item(D, S, I, _, Line)
+  work_map_too_deep(D, S, I, Line): work_map_item(D, S, I, Line), core.item_depth(D, I, Depth), Depth > 2
+  item_has_nmem(D, I): core.item_link(D, I, nowledgemem, _)
+  tree_has_nmem(D, I): item_has_nmem(D, I)
+  tree_has_nmem(D, Root): core.item_descendant(D, Root, Desc), item_has_nmem(D, Desc)
+  non_work_item_checkbox(D, S, I, Line): core.item(D, S, I, _, Line), not work_item(D, S), core.item_checkbox(D, I, _)
+  non_work_item_lody(D, S, I, Line): core.item(D, S, I, _, Line), not work_item(D, S), core.item_link(D, I, lody, _)
+  empty_bullet(D, S, I, Line): core.item(D, S, I, _, Line), core.item_text(D, I, '')
+  bullet_with_uuid(D, S, I, Line): core.item(D, S, I, _, Line), core.item_text(D, I, T), matches(T, '(?<![0-9a-fA-F])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9a-fA-F])')
+  bullet_with_bare_url(D, S, I, Line): core.item(D, S, I, _, Line), core.item_text(D, I, T), matches(T, '://')
+  bullet_with_timestamp(D, S, I, Line): core.item(D, S, I, _, Line), core.item_text(D, I, T), matches(T, '(?<![0-9./:])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?(?![0-9])')
+  bullet_with_raw_nmem(D, S, I, Line): core.item(D, S, I, _, Line), core.item_text(D, I, T), matches(T, '(?<![A-Za-z0-9_])nmem:[A-Za-z0-9_-]+')
+  work_map_overlong(D, S, I, Line): "work_map_item(D, S, I, Line), core.item_text(D, I, T), matches(T, '^[^ ]+(?: [^ ]+){10,}')"
+  work_item_overlong(D, S, I, Line): "work_item_bullet(D, S, I, Line), core.item_text(D, I, T), matches(T, '^[^ ]+(?: [^ ]+){30,}')"
+  work_map_prose_period(D, S, I, Line): work_map_item(D, S, I, Line), core.item_text(D, I, T), matches(T, '[.]$')
 constraints:
   daily-one-root:
     forall: core.meta(D, kind, daily)
@@ -55,6 +74,12 @@ constraints:
     severity: error
     message: "{D} must have exactly one dated H1 root"
     repair: "Keep exactly one '# YYYY-MM-DD' matching the filename before all H2 sections."
+  daily-root-is-date:
+    forall: journal_root(D, R), core.heading(D, R, H)
+    require: matches(H, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    severity: error
+    message: "{D} root H1 '{H}' must be an ISO date 'YYYY-MM-DD'"
+    repair: "Rename the H1 heading to '# YYYY-MM-DD' matching the journal date."
   daily-one-work-map:
     forall: core.meta(D, kind, daily)
     require: count(S, work_map(D, S), N), N =:= 1
@@ -85,6 +110,136 @@ constraints:
     severity: error
     message: "{S} in {D} appears before Work map"
     repair: "Place all '## Work item - <topic>' sections after '## Work map'."
+  daily-unique-work-item-headings:
+    forall: duplicate_work_item(D, S, H)
+    forbid: duplicate_work_item(D, S, H)
+    severity: error
+    message: "{D} repeats work item heading '{H}' ({S})"
+    repair: "Merge duplicate '## Work item - <topic>' sections or give each a distinct topic."
+  daily-no-stray-items:
+    forall: stray_item(D, S, I, Line)
+    forbid: stray_item(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} bullet ({I}) appears outside 'Work map' and 'Work item - <topic>' (in {S})"
+    repair: "Move every list item under '## Work map' or a '## Work item - <topic>' section."
+  daily-work-map-nonempty:
+    forall: work_map(D, S)
+    require: section_item(D, S, I)
+    severity: error
+    message: "{S} in {D} has no list items"
+    repair: "List at least one workstream topic bullet in '## Work map'."
+  daily-work-item-nonempty:
+    forall: work_item(D, S)
+    require: section_item(D, S, I)
+    severity: error
+    message: "{S} in {D} has no list items"
+    repair: "Add at least one bullet to '{S}' or remove the empty section."
+  daily-work-map-max-depth:
+    forall: work_map_too_deep(D, S, I, Line)
+    forbid: work_map_too_deep(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) is nested deeper than 2 levels"
+    repair: "Keep '## Work map' at most 2 levels deep (topic + key briefs) and move details to '## Work item - <topic>'."
+  daily-work-map-root-has-nmem:
+    forall: work_map_root(D, S, I, Line)
+    require: tree_has_nmem(D, I)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} root topic ({I}) has no nowledgemem:// link on itself or any child"
+    repair: "Link the topic or a key brief child to its backing nowledgemem://thread/<id> or nowledgemem://memory/<id>."
+  daily-no-checkbox-outside-work-item:
+    forall: non_work_item_checkbox(D, S, I, Line)
+    forbid: non_work_item_checkbox(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) uses a task checkbox outside a 'Work item - <topic>' section"
+    repair: "Remove the checkbox or move the task into a '## Work item - <topic>' section."
+  daily-no-lody-outside-work-item:
+    forall: non_work_item_lody(D, S, I, Line)
+    forbid: non_work_item_lody(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) links a lody:// URI outside a 'Work item - <topic>' section"
+    repair: "Use nowledgemem:// links in '## Work map' and keep lody:// session links inside '## Work item - <topic>'."
+  daily-no-empty-bullet:
+    forall: empty_bullet(D, S, I, Line)
+    forbid: empty_bullet(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) has an empty label"
+    repair: "Add a concise label to the bullet or remove it."
+  daily-no-raw-uuid:
+    forall: bullet_with_uuid(D, S, I, Line)
+    forbid: bullet_with_uuid(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) exposes a raw UUID in visible text"
+    repair: "Hide UUIDs inside compact Markdown hyperlinks such as [mem](nowledgemem://memory/...)."
+  daily-no-bare-url:
+    forall: bullet_with_bare_url(D, S, I, Line)
+    forbid: bullet_with_bare_url(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) exposes a bare URL in visible text"
+    repair: "Wrap URLs in descriptive Markdown hyperlinks: [label](uri)."
+  daily-no-timestamp:
+    forall: bullet_with_timestamp(D, S, I, Line)
+    forbid: bullet_with_timestamp(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) contains an HH:MM clock timestamp"
+    repair: "Remove clock timestamps; daily notes are topic outlines, not chronological logs."
+  daily-no-inline-nmem-tag:
+    forall: bullet_with_raw_nmem(D, S, I, Line)
+    forbid: bullet_with_raw_nmem(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) uses an inline nmem:<id> tag"
+    repair: "Replace inline nmem:<id> tags with [mem](nowledgemem://memory/<id>) or [thread](nowledgemem://thread/<id>)."
+  daily-work-map-max-words:
+    forall: work_map_overlong(D, S, I, Line)
+    forbid: work_map_overlong(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) exceeds the 10-word Work map limit"
+    repair: "Trim Work map bullets to concise 2-8 word keyword phrases (max 10) and move details to Work item sections."
+  daily-work-item-max-words:
+    forall: work_item_overlong(D, S, I, Line)
+    forbid: work_item_overlong(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) exceeds the 30-word Work item limit"
+    repair: "Keep Work item bullets atomic (prefer <=12 words, max 30) and offload details behind hyperlinks."
+  daily-work-map-no-prose-period:
+    forall: work_map_prose_period(D, S, I, Line)
+    forbid: work_map_prose_period(D, S, I, Line)
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) ends with a prose period"
+    repair: "Use keyword phrases without sentence-ending periods in '## Work map'."
+  daily-valid-nowledgemem-uri:
+    forall: core.item(D, S, I, _, Line), core.item_link(D, I, nowledgemem, Target)
+    require: matches(Target, '^nowledgemem://(thread|memory|source)/[A-Za-z0-9._~-]+$')
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) has malformed nowledgemem URI '{Target}'"
+    repair: "Use nowledgemem://thread/<id>, nowledgemem://memory/<id>, or nowledgemem://source/<id>."
+  daily-valid-lody-uri:
+    forall: core.item(D, S, I, _, Line), core.item_link(D, I, lody, Target)
+    require: matches(Target, '^lody://session/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}([?]workspace=[A-Za-z0-9]+)?$')
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) has malformed lody URI '{Target}'"
+    repair: "Use lody://session/<uuid> or lody://session/<uuid>?workspace=<id>."
+  daily-work-map-allowed-schemes:
+    forall: work_map_item(D, S, I, Line), core.item_link(D, I, Scheme, _)
+    require: Scheme in [nowledgemem, http, https, lody]
+    line: Line
+    severity: error
+    message: "{D}:{Line} {S} bullet ({I}) uses unsupported link scheme '{Scheme}' in Work map"
+    repair: "Link Work map bullets via nowledgemem:// and keep file/wikilink/other links in '## Work item - <topic>'."
   daily-work-map-briefs:
     forall: work_map(D, S)
     require: work_map_briefs(D, S)
