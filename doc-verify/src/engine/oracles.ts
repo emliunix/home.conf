@@ -14,7 +14,16 @@ import { PolicyViolationError } from "../judge.js";
 import { BlockedError } from "../types.js";
 import type { Oracle } from "./checker.js";
 import { UNKNOWN, type Demand, type OracleView } from "./demand.js";
-import { bodyEvidence, ownEvidence, unionEvidence, type DocumentFacts, type EvidenceText } from "./facts.js";
+import {
+  bodyEvidence,
+  itemBodyEvidence,
+  itemOwnEvidence,
+  itemUnionEvidence,
+  ownEvidence,
+  unionEvidence,
+  type DocumentFacts,
+  type EvidenceText,
+} from "./facts.js";
 import type { RequestShape } from "./module.js";
 import { listItems, termText, type Term } from "./terms.js";
 
@@ -141,7 +150,11 @@ export async function askRound(input: {
     const question = renderQuestion(oracle, demand.inputs);
     const options = [...oracle.labels, UNKNOWN];
     if (evidence === undefined) {
-      input.store.leaves.set(demand.key, unaskedLeaf(demand, question, options, input.round, "its evidence names a section the document does not have"));
+      const isItemEvidence = oracle.evidence.form === "item_own" || oracle.evidence.form === "item_body" || oracle.evidence.form === "item_union";
+      const missingMessage = isItemEvidence
+        ? "its evidence names an item the document does not have"
+        : "its evidence names a section the document does not have";
+      input.store.leaves.set(demand.key, unaskedLeaf(demand, question, options, input.round, missingMessage));
       continue;
     }
     const bytes = Buffer.byteLength(evidence.text);
@@ -543,12 +556,24 @@ function unaskedLeaf(demand: Demand, question: string, options: string[], round:
 
 function resolveEvidence(oracle: Oracle, args: Term[], document: DocumentFacts): EvidenceText | undefined {
   const shape = oracle.evidence;
-  if (shape.form === "union") {
-    const items = listItems(args[shape.sections] as Term);
-    return items === undefined ? undefined : unionEvidence(document, items.map(termText));
+  switch (shape.form) {
+    case "union": {
+      const items = listItems(args[shape.sections] as Term);
+      return items === undefined ? undefined : unionEvidence(document, items.map(termText));
+    }
+    case "own":
+      return ownEvidence(document, termText(args[shape.section] as Term));
+    case "body":
+      return bodyEvidence(document, termText(args[shape.section] as Term));
+    case "item_own":
+      return itemOwnEvidence(document, termText(args[shape.item] as Term));
+    case "item_body":
+      return itemBodyEvidence(document, termText(args[shape.item] as Term));
+    case "item_union": {
+      const items = listItems(args[shape.items] as Term);
+      return items === undefined ? undefined : itemUnionEvidence(document, items.map(termText));
+    }
   }
-  const section = termText(args[shape.section] as Term);
-  return shape.form === "own" ? ownEvidence(document, section) : bodyEvidence(document, section);
 }
 
 /** `{Var}` becomes the input argument's text; the checker allows only input names. */

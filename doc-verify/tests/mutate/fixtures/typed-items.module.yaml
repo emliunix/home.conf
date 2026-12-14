@@ -1,0 +1,73 @@
+schema_version: 2
+kind: verification-module
+module: mutate.typed_items
+params:
+  decision_child_types: [rationale, tradeoff, evidence, open]
+rules:
+  of_type(D, I, T): core.item_tag(D, I, T)
+  allowed_decision_child(D, C): of_type(D, C, T), T in $decision_child_types
+  subtree_has_nmem(D, Root): core.item_link(D, Root, nowledgemem, _)
+  subtree_has_nmem(D, R): core.item_descendant(D, R, Desc), core.item_link(D, Desc, nowledgemem, _)
+  question_resolved(D, I): core.item_child(D, I, C), of_type(D, C, answer)
+  question_resolved(D, Q): core.item_child(D, Q, C), of_type(D, C, decision)
+constraints:
+  decision-has-rationale:
+    forall: core.item(D, _, I, _, Line), of_type(D, I, decision)
+    require: core.item_child(D, I, C), of_type(D, C, rationale)
+    severity: error
+    line: Line
+    message: "decision {I} on line {Line} needs at least one #rationale child"
+  decision-children-typed:
+    forall: core.item(D, _, P, _, _), of_type(D, P, decision), core.item_child(D, P, C), core.item(D, _, C, _, Line)
+    require: allowed_decision_child(D, C)
+    severity: error
+    line: Line
+    message: "child {C} on line {Line} under decision {P} must carry an allowed child tag"
+  no-nested-decision:
+    forall: core.item(D, _, P, _, _), of_type(D, P, decision), core.item_child(D, P, C), core.item(D, _, C, _, Line)
+    forbid: of_type(D, C, decision)
+    severity: error
+    line: Line
+    message: "decision {C} on line {Line} cannot nest directly under decision {P}"
+  claim-has-evidence:
+    forall: core.item(D, _, I, _, Line), of_type(D, I, claim)
+    require: core.item_child(D, I, C), of_type(D, C, evidence)
+    severity: error
+    line: Line
+    message: "claim {I} on line {Line} needs at least one #evidence child"
+  action-has-checkbox:
+    forall: core.item(D, _, I, _, Line), of_type(D, I, action)
+    require: core.item_checkbox(D, I, _)
+    severity: error
+    line: Line
+    message: "action {I} on line {Line} must have a task checkbox"
+  open-not-checked:
+    forall: core.item(D, _, I, _, Line), of_type(D, I, open)
+    forbid: core.item_checkbox(D, I, checked)
+    severity: error
+    line: Line
+    message: "open item {I} on line {Line} cannot be checked"
+  checked-question-resolved:
+    forall: core.item(D, _, I, _, Line), of_type(D, I, question), core.item_checkbox(D, I, checked)
+    require: question_resolved(D, I)
+    severity: error
+    line: Line
+    message: "checked question {I} on line {Line} needs an #answer or #decision child"
+  work-map-depth:
+    forall: core.item(D, 'work-map', I, _, Line), core.item_depth(D, I, Depth)
+    require: Depth =< 2
+    severity: error
+    line: Line
+    message: "work-map item {I} on line {Line} exceeds max depth 2"
+  work-map-nmem:
+    forall: core.item(D, 'work-map', Root, root, Line)
+    require: subtree_has_nmem(D, Root)
+    severity: error
+    line: Line
+    message: "work-map root {Root} on line {Line} needs a nowledgemem:// link in its subtree"
+  work-map-no-checkbox:
+    forall: core.item(D, 'work-map', I, _, Line)
+    forbid: core.item_checkbox(D, I, _)
+    severity: error
+    line: Line
+    message: "work-map item {I} on line {Line} cannot use a checkbox"

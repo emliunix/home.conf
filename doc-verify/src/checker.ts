@@ -511,9 +511,11 @@ function bindingFinding(file: RepoPath, sections: Section[], ruleId: string, ver
   // answer line does); only an `unknown` label is `below the oracle's threshold`.
   const basis = bindingBasis(binding);
   const proofSpan = bindingSpan(binding);
-  const onSections = oracles.filter((oracle) =>
-    (oracle.label === "fails" || oracle.label === "unknown") && oracle.sections.some((section) => ids.includes(section)));
-  const oracle = proofSpan === undefined ? onSections.find((entry) => entry.span !== undefined) ?? onSections[0] : undefined;
+  const onMissing = oracles.filter((entry) => missingMatchesOracleAtom(binding.missing, entry.atom));
+  const onSections = oracles.filter((entry) =>
+    (entry.label === "fails" || entry.label === "unknown") && entry.sections.some((section) => ids.includes(section)));
+  const oracleCandidates = onMissing.length > 0 ? onMissing : onSections;
+  const oracle = proofSpan === undefined ? oracleCandidates.find((entry) => entry.span !== undefined) ?? oracleCandidates[0] : undefined;
   const span = proofSpan ?? oracle?.span;
   // A constraint that names a `line:` variable places its finding at that line (`binding.line`).
   const line = binding.line;
@@ -539,6 +541,19 @@ function bindingFinding(file: RepoPath, sections: Section[], ruleId: string, ver
     basis,
     proof: renderProof(binding.proof, ""),
   };
+}
+
+/**
+ * Matches a violated binding's `missing` literals against an oracle leaf atom (`pred(args)`),
+ * covering positive `ask` (`pred(args)`), negated (`not pred(args)`), and `choose` label forms
+ * (`pred(args, label)` / `not pred(args, label)`).
+ */
+function missingMatchesOracleAtom(missing: readonly string[], oracleAtom: string): boolean {
+  const choosePrefix = oracleAtom.endsWith(")") ? `${oracleAtom.slice(0, -1)}, ` : undefined;
+  return missing.some((entry) => {
+    const bare = entry.startsWith("not ") ? entry.slice(4) : entry;
+    return bare === oracleAtom || (choosePrefix !== undefined && bare.startsWith(choosePrefix) && bare.endsWith(")"));
+  });
 }
 
 function finding(pathValue: RepoPath, section: Section | undefined, ruleId: string, verdict: FindingVerdict, message: string): Finding {

@@ -64,7 +64,7 @@ export function observeDocument(input: {
     },
     readTarget: (repoPath) => exists(repoPath) ? "" : undefined,
     onInventoryQuery: record,
-  });
+  }, { includeItems: false });
   return [...seen.values()];
 }
 

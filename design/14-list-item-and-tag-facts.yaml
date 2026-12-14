@@ -1,0 +1,14 @@
+schema_version: 1
+kind: document-contract
+document:
+  path: design/14-list-item-and-tag-facts.md
+  kind: design
+  depends_on:
+    - docs/doc-verify-model.md
+    - docs/modules/language/contract.md
+    - docs/modules/language/model.md
+    - docs/modules/oracles/model.md
+commands:
+  - npm test
+  - npm run mutate
+evidence_level: E1

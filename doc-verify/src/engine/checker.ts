@@ -39,7 +39,11 @@ export interface Oracle {
   labels: string[];
   ask: string;
   threshold: number;
-  evidence: { form: "own" | "body"; section: number } | { form: "union"; sections: number };
+  evidence:
+    | { form: "own" | "body"; section: number }
+    | { form: "union"; sections: number }
+    | { form: "item_own" | "item_body"; item: number }
+    | { form: "item_union"; items: number };
   maxBytes: number | undefined;
   source: OracleSource;
 }
@@ -120,11 +124,17 @@ export function checkModule(parsed: ParsedModule): Program {
   });
 
   const oracleInputs = new Map(oracles.map((oracle) => [oracle.predicate, oracle.inputs]));
-  // A `core.union` oracle asked over a literal empty list would bind no evidence at all
-  // (`unionEvidence` returns the empty object: `chosen.length === wanted.size` is `0 === 0`),
-  // so the judge would be asked to label nothing. Refused at the call site, where the list
-  // is written; the declaration shape is validated separately in `checkOracleHead`.
-  const oracleUnionArgs = new Map(oracles.filter((oracle) => oracle.evidence.form === "union").map((oracle) => [oracle.predicate, (oracle.evidence as { form: "union"; sections: number }).sections]));
+  // A `core.union` or `core.item_union` oracle asked over a literal empty list would bind no
+  // evidence at all, so the judge would be asked to label nothing. Refused at the call site,
+  // where the list is written; the declaration shape is validated separately in `checkOracleHead`.
+  const oracleUnionArgs = new Map<string, { arg: number; kind: "section" | "item" }>();
+  for (const oracle of oracles) {
+    if (oracle.evidence.form === "union") {
+      oracleUnionArgs.set(oracle.predicate, { arg: oracle.evidence.sections, kind: "section" });
+    } else if (oracle.evidence.form === "item_union") {
+      oracleUnionArgs.set(oracle.predicate, { arg: oracle.evidence.items, kind: "item" });
+    }
+  }
   const resolve = (term: Term, where: string): Literal | undefined => resolveLiteral(term, where, qualify, known, oracleNames, oracleUnionArgs, issues);
   const rules: Rule[] = [];
   for (const [index, rule] of parsed.rules.entries()) {
@@ -241,11 +251,21 @@ function checkOracleHead(
         if (sections !== undefined) {
           shape = { form: "union", sections };
         }
+      } else if ((call.functor === "item_own" || call.functor === "item_body") && documentPosition === 0) {
+        const item = position(subject);
+        if (item !== undefined) {
+          shape = { form: call.functor, item };
+        }
+      } else if (call.functor === "item_union" && documentPosition === 0) {
+        const items = position(subject);
+        if (items !== undefined) {
+          shape = { form: "item_union", items };
+        }
       }
     }
   }
   if (shape === undefined) {
-    issues.push(`${where}.evidence: evidence is core.own(D, S), core.body(D, S) or core.union(D, L) over the oracle's input variables, with the document first`);
+    issues.push(`${where}.evidence: evidence is core.own(D, S), core.body(D, S), core.union(D, L), core.item_own(D, I), core.item_body(D, I) or core.item_union(D, L) over the oracle's input variables, with the document first`);
     return undefined;
   }
   for (const placeholder of declared.source.ask.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
@@ -280,7 +300,7 @@ function resolveLiteral(
   qualify: (name: string) => string,
   known: Map<string, number>,
   oracleNames: Set<string>,
-  oracleUnionArgs: Map<string, number>,
+  oracleUnionArgs: Map<string, { arg: number; kind: "section" | "item" }>,
   issues: string[],
 ): Literal | undefined {
   if (term.kind === "atom" && term.name === "true") {
@@ -414,9 +434,11 @@ function resolveLiteral(
   }
   const unionArg = oracleUnionArgs.get(predicate);
   if (unionArg !== undefined) {
-    const listed = listItems(args[unionArg] as Term);
+    const listed = listItems(args[unionArg.arg] as Term);
     if (listed !== undefined && listed.length === 0) {
-      issues.push(`${where}: ${predicate.replace("::", ".")} is asked over an empty section list; core.union over no sections would bind no evidence`);
+      const expr = unionArg.kind === "item" ? "core.item_union" : "core.union";
+      const noun = unionArg.kind === "item" ? "item" : "section";
+      issues.push(`${where}: ${predicate.replace("::", ".")} is asked over an empty ${noun} list; ${expr} over no ${noun}s would bind no evidence`);
       return undefined;
     }
   }

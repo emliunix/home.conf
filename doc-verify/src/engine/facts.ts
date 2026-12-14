@@ -9,7 +9,8 @@
 import path from "node:path";
 
 import GithubSlugger from "github-slugger";
-import type { Root, RootContent } from "mdast";
+import type { ListItem, Root, RootContent } from "mdast";
+import { toString as mdastToString } from "mdast-util-to-string";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
@@ -62,17 +63,59 @@ export type InventoryQuery =
 export type SpecResolution = "ok" | "revision" | "path";
 export type SpecResolver = (spec: string) => SpecResolution;
 
+/** Task checkbox state of a Markdown list item (design 14 §Checkbox and link extraction). */
+export type ItemCheckboxState = "unchecked" | "checked" | "in_progress" | "cancelled";
+
+/** A link extracted from a list item's own content (excluding nested lists). */
+export interface DocumentItemLink {
+  scheme: string;
+  target: string;
+}
+
+/** One list item extracted from a Markdown document (design 14 §Fact vocabulary). */
+export interface DocumentItem {
+  id: string;
+  section: string;
+  parent: string;
+  depth: number;
+  order: number;
+  startLine: number;
+  endLine: number;
+  startOffset: number;
+  endOffset: number;
+  ownEndOffset: number;
+  ownMarkdown: string;
+  bodyMarkdown: string;
+  text: string;
+  tags: string[];
+  checkbox?: ItemCheckboxState;
+  links: DocumentItemLink[];
+}
+
+/** Options controlling optional fact families in `documentFacts`. */
+export interface DocumentFactsOptions {
+  /** Whether to extract list-item trees and emit `core.item*` facts. Defaults to `true`. */
+  includeItems?: boolean;
+}
+
 export interface DocumentFacts {
   id: string;
   sections: Section[];
   parents: Map<string, string>;
+  items: DocumentItem[];
   facts: Term[];
 }
 
-export const CORE_BASE = ["section/3", "heading/3", "depth/3", "order/3", "meta/3", "selected/2", "ref/4", "resolves/2", "section_ref/5"] as const;
-export const CORE_DERIVED = ["child/3", "descendant/3", "nests/3", "dangling/4", "spec_unresolved/4"] as const;
+export const CORE_BASE = [
+  "section/3", "heading/3", "depth/3", "order/3", "meta/3", "selected/2", "ref/4", "resolves/2", "section_ref/5",
+  "item/5", "item_depth/3", "item_order/3", "item_tag/3", "item_text/3", "item_checkbox/3", "item_link/4",
+] as const;
+export const CORE_DERIVED = [
+  "child/3", "descendant/3", "nests/3", "dangling/4", "spec_unresolved/4",
+  "item_child/3", "item_descendant/3",
+] as const;
 
-export function documentFacts(document: DocumentInput): DocumentFacts {
+export function documentFacts(document: DocumentInput, options: DocumentFactsOptions = {}): DocumentFacts {
   const sections = segmentMarkdown(document.markdown).filter((section) => section.depth > 0);
   const id = document.path;
   const D = atom(id);
@@ -80,6 +123,7 @@ export function documentFacts(document: DocumentInput): DocumentFacts {
   const stack: Section[] = [];
   const facts: Term[] = [];
   const selected = new Set(document.selected ?? sections.map((section) => section.id));
+  const includeItems = options.includeItems ?? true;
 
   for (const [index, section] of sections.entries()) {
     while ((stack.at(-1)?.depth ?? 0) >= section.depth) {
@@ -183,7 +227,40 @@ export function documentFacts(document: DocumentInput): DocumentFacts {
     facts.push(core("section_ref", [D, atom(reference.section), atom(reference.target), number(reference.line),
       atom(reference.closest.length === 0 ? "none" : reference.closest.join(", "))]));
   }
-  return { id, sections, parents, facts };
+  const items = includeItems ? extractDocumentItems(document.markdown, sections) : [];
+  if (includeItems && items.length > 0) {
+    const itemParents = new Map<string, string>();
+    for (const item of items) {
+      itemParents.set(item.id, item.parent);
+      const I = atom(item.id);
+      facts.push(
+        core("item", [D, atom(item.section), I, atom(item.parent), number(item.startLine)]),
+        core("item_depth", [D, I, number(item.depth)]),
+        core("item_order", [D, I, number(item.order)]),
+        core("item_text", [D, I, atom(item.text)]),
+      );
+      for (const tag of item.tags) {
+        facts.push(core("item_tag", [D, I, atom(tag)]));
+      }
+      if (item.checkbox !== undefined) {
+        facts.push(core("item_checkbox", [D, I, atom(item.checkbox)]));
+      }
+      for (const link of item.links) {
+        facts.push(core("item_link", [D, I, atom(link.scheme), atom(link.target)]));
+      }
+    }
+    for (const item of items) {
+      if (item.parent !== "root") {
+        facts.push(core("item_child", [D, atom(item.parent), atom(item.id)]));
+      }
+      let cursor = item.parent;
+      while (cursor !== undefined && cursor !== "root") {
+        facts.push(core("item_descendant", [D, atom(cursor), atom(item.id)]));
+        cursor = itemParents.get(cursor) ?? "root";
+      }
+    }
+  }
+  return { id, sections, parents, items, facts };
 }
 
 export interface DocumentReference {
@@ -1043,4 +1120,378 @@ export function unionEvidence(document: DocumentFacts, sectionIds: string[]): Ev
     offset += section.content.length;
   }
   return { sections: outer.map((section) => section.id), text: pieces.map((piece) => piece.text).join(""), pieces };
+}
+
+/** `core.item_own(D, I)`: item `I`'s raw Markdown before its earliest nested list. */
+export function itemOwnEvidence(document: DocumentFacts, itemId: string): EvidenceText | undefined {
+  const item = document.items.find((candidate) => candidate.id === itemId);
+  return item === undefined
+    ? undefined
+    : {
+        sections: [item.section],
+        text: item.ownMarkdown,
+        pieces: [{ id: item.id, startLine: item.startLine, offset: 0, text: item.ownMarkdown }],
+      };
+}
+
+/** `core.item_body(D, I)`: item `I`'s raw Markdown plus its entire nested subtree. */
+export function itemBodyEvidence(document: DocumentFacts, itemId: string): EvidenceText | undefined {
+  const item = document.items.find((candidate) => candidate.id === itemId);
+  return item === undefined
+    ? undefined
+    : {
+        sections: [item.section],
+        text: item.bodyMarkdown,
+        pieces: [{ id: item.id, startLine: item.startLine, offset: 0, text: item.bodyMarkdown }],
+      };
+}
+
+/**
+ * `core.item_union(D, [I1, ...])`: listed item bodies in `item_order`, dropping items whose
+ * ancestor is already in the list. Returns `undefined` when empty or when any ID is missing.
+ */
+export function itemUnionEvidence(document: DocumentFacts, itemIds: string[]): EvidenceText | undefined {
+  if (itemIds.length === 0) {
+    return undefined;
+  }
+  const wanted = new Set(itemIds);
+  const chosen = document.items.filter((item) => wanted.has(item.id));
+  if (chosen.length !== wanted.size) {
+    return undefined;
+  }
+  const parentOf = new Map(document.items.map((item) => [item.id, item.parent]));
+  const hasWantedAncestor = (itemId: string): boolean => {
+    let cursor = parentOf.get(itemId);
+    while (cursor !== undefined && cursor !== "root") {
+      if (wanted.has(cursor)) {
+        return true;
+      }
+      cursor = parentOf.get(cursor);
+    }
+    return false;
+  };
+  const outer = chosen.filter((item) => !hasWantedAncestor(item.id));
+  const pieces: EvidencePiece[] = [];
+  let offset = 0;
+  for (const item of outer) {
+    pieces.push({ id: item.id, startLine: item.startLine, offset, text: item.bodyMarkdown });
+    offset += item.bodyMarkdown.length + 1;
+  }
+  const sections = [...new Set(outer.map((item) => item.section))];
+  return { sections, text: pieces.map((piece) => piece.text).join("\n"), pieces };
+}
+
+const CHECKBOX_PREFIX = /^\[([ xX/-])\](?:\s+|$)/;
+const CHECKBOX_PREFIX_WITH_SPACE = /^\[([ xX/-])\]\s+/;
+const WIKILINK_MASK = /!?\[\[[^[\]\r\n]+?\]\]/g;
+const WIKILINK_LINK = /(?<!!)\[\[([^[\]|\r\n]+?)(?:\|[^[\]\r\n]*)?\]\]/g;
+const TAG_PATTERN = /(?:^|[\s([{"'“‘（【])#([A-Za-z][A-Za-z0-9_-]*(?:\/[A-Za-z0-9][A-Za-z0-9_-]*)*)(?=$|[\s.,;:!?)\]}"'”’）】—–。，、；：！？])(?![.:][A-Za-z0-9])/gu;
+const HEX_COLOR = /^[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?$/;
+const LINK_SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/;
+const TAG_SKIP_NODES = new Set(["list", "heading", "code", "inlineCode", "html", "link", "image", "definition"]);
+const LINK_SKIP_NODES = new Set(["list", "code", "inlineCode", "html"]);
+
+function checkboxStateFromMarker(marker: string): ItemCheckboxState {
+  switch (marker) {
+    case " ": return "unchecked";
+    case "x":
+    case "X": return "checked";
+    case "/": return "in_progress";
+    default: return "cancelled";
+  }
+}
+
+function detectCheckbox(item: ListItem): { state: ItemCheckboxState | undefined; stripPrefix: boolean } {
+  if (typeof item.checked === "boolean") {
+    return { state: item.checked ? "checked" : "unchecked", stripPrefix: false };
+  }
+  const first = item.children[0];
+  if (first?.type === "paragraph") {
+    const firstInline = first.children[0];
+    if (firstInline?.type === "text") {
+      // Allow end-of-text `$` only when this text node is the entire paragraph (empty `- [ ]`);
+      // when another inline node immediately follows (`- [ ]`foo`` or `- [x]**bold**`), require whitespace.
+      const pattern = first.children.length === 1 ? CHECKBOX_PREFIX : CHECKBOX_PREFIX_WITH_SPACE;
+      const match = pattern.exec(firstInline.value);
+      if (match?.[1] !== undefined) {
+        return { state: checkboxStateFromMarker(match[1]), stripPrefix: true };
+      }
+    }
+  }
+  return { state: undefined, stripPrefix: false };
+}
+
+function earliestNestedListOffset(node: RootContent): number | undefined {
+  let earliest: number | undefined;
+  const walk = (current: RootContent): void => {
+    if (current.type === "code") {
+      return;
+    }
+    if (current.type === "list") {
+      const start = current.position?.start.offset;
+      if (start !== undefined && (earliest === undefined || start < earliest)) {
+        earliest = start;
+      }
+      return;
+    }
+    if ("children" in current) {
+      for (const child of current.children) {
+        walk(child as RootContent);
+      }
+    }
+  };
+  if ("children" in node) {
+    for (const child of node.children) {
+      walk(child as RootContent);
+    }
+  }
+  return earliest;
+}
+
+function extractItemText(item: ListItem, stripPrefix: boolean): string {
+  const first = item.children[0];
+  const parts: string[] = [];
+  const walk = (node: RootContent): void => {
+    if (node.type === "list") {
+      return;
+    }
+    if (node.type === "blockquote") {
+      for (const child of node.children) {
+        walk(child);
+      }
+      return;
+    }
+    let piece = mdastToString(node);
+    if (node === first && stripPrefix) {
+      piece = piece.replace(CHECKBOX_PREFIX, "");
+    }
+    if (piece.length > 0) {
+      parts.push(piece);
+    }
+  };
+  for (const child of item.children) {
+    walk(child);
+  }
+  return parts.join(" ").replaceAll("\u001d", "").replaceAll("\u001e", "").replaceAll("\u001f", "").replace(/\s+/g, " ").trim();
+}
+
+const HTML_CLOSE_TAG = /^<\/([A-Za-z][A-Za-z0-9-]*)\s*>$/;
+const HTML_OPEN_TAG = /^<([A-Za-z][A-Za-z0-9-]*)(?:\s[^>]*)?>$/;
+const HTML_VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+
+function extractItemTags(item: ListItem): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  const walkChildren = (children: readonly RootContent[]): void => {
+    const openHtml: string[] = [];
+    const hasMatchingClose = (startIndex: number, tagName: string): boolean => {
+      let nested = 0;
+      for (let j = startIndex + 1; j < children.length; j += 1) {
+        const sibling = children[j];
+        if (sibling?.type !== "html") {
+          continue;
+        }
+        const trimmed = sibling.value.trim();
+        const close = HTML_CLOSE_TAG.exec(trimmed);
+        if (close?.[1]?.toLowerCase() === tagName) {
+          if (nested === 0) {
+            return true;
+          }
+          nested -= 1;
+        } else if (!trimmed.endsWith("/>")) {
+          const open = HTML_OPEN_TAG.exec(trimmed);
+          if (open?.[1]?.toLowerCase() === tagName) {
+            nested += 1;
+          }
+        }
+      }
+      return false;
+    };
+    for (let index = 0; index < children.length; index += 1) {
+      const child = children[index] as RootContent;
+      if (child.type === "html") {
+        const trimmed = child.value.trim();
+        const close = HTML_CLOSE_TAG.exec(trimmed);
+        if (close?.[1] !== undefined) {
+          const closeName = close[1].toLowerCase();
+          const matchIndex = openHtml.lastIndexOf(closeName);
+          if (matchIndex >= 0) {
+            openHtml.length = matchIndex;
+          }
+        } else if (!trimmed.endsWith("/>")) {
+          const open = HTML_OPEN_TAG.exec(trimmed);
+          const openName = open?.[1]?.toLowerCase();
+          if (openName !== undefined && !HTML_VOID_TAGS.has(openName) && hasMatchingClose(index, openName)) {
+            openHtml.push(openName);
+          }
+        }
+        continue;
+      }
+      if (openHtml.length > 0 || TAG_SKIP_NODES.has(child.type)) {
+        continue;
+      }
+      if (child.type === "text") {
+        const masked = child.value.replace(WIKILINK_MASK, (match) => " ".repeat(match.length));
+        TAG_PATTERN.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        while ((match = TAG_PATTERN.exec(masked)) !== null) {
+          const raw = match[1];
+          if (raw === undefined || HEX_COLOR.test(raw)) {
+            continue;
+          }
+          const normalized = raw.toLowerCase();
+          if (!seen.has(normalized)) {
+            seen.add(normalized);
+            tags.push(normalized);
+          }
+        }
+        continue;
+      }
+      if ("children" in child) {
+        walkChildren(child.children as RootContent[]);
+      }
+    }
+  };
+  walkChildren(item.children);
+  return tags;
+}
+
+function classifyLinkScheme(target: string): string {
+  const match = LINK_SCHEME.exec(target);
+  if (match?.[1] !== undefined) {
+    return match[1].toLowerCase();
+  }
+  if (target.startsWith("#")) {
+    return "fragment";
+  }
+  if (target.startsWith("//")) {
+    return "protocol_relative";
+  }
+  return "relative";
+}
+
+function extractItemLinks(item: ListItem): DocumentItemLink[] {
+  const seen = new Set<string>();
+  const links: DocumentItemLink[] = [];
+  const record = (scheme: string, target: string): void => {
+    const key = `${scheme}\u0000${target}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      links.push({ scheme, target });
+    }
+  };
+  const walk = (node: RootContent): void => {
+    if (LINK_SKIP_NODES.has(node.type)) {
+      return;
+    }
+    if (node.type === "link") {
+      const target = node.url.trim();
+      if (target.length > 0) {
+        record(classifyLinkScheme(target), target);
+      }
+      return;
+    }
+    if (node.type === "text") {
+      WIKILINK_LINK.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = WIKILINK_LINK.exec(node.value)) !== null) {
+        const target = match[1]?.trim() ?? "";
+        if (target.length > 0) {
+          record("wikilink", target);
+        }
+      }
+      return;
+    }
+    if ("children" in node) {
+      for (const child of node.children) {
+        walk(child as RootContent);
+      }
+    }
+  };
+  for (const child of item.children) {
+    walk(child);
+  }
+  return links;
+}
+
+function extractDocumentItems(markdown: string, sections: Section[]): DocumentItem[] {
+  const tree = unified().use(remarkParse).parse(markdown);
+  const metadataEnd = frontMatterEnd(markdown);
+  const sectionAt = (line: number): string => {
+    let current = "@preamble";
+    for (const section of sections) {
+      if (section.depth > 0 && section.startLine <= line) {
+        current = section.id;
+      }
+    }
+    return current;
+  };
+
+  const items: DocumentItem[] = [];
+  const rootCounts = new Map<string, number>();
+  const childCounts = new Map<string, number>();
+
+  const visit = (node: Root | RootContent, enclosing: DocumentItem | undefined): void => {
+    if ((node.position?.end.offset ?? metadataEnd) <= metadataEnd && metadataEnd > 0) {
+      return;
+    }
+    if (node.type === "code") {
+      return;
+    }
+    if (node.type === "listItem") {
+      const startLine = node.position?.start.line ?? 1;
+      const endLine = node.position?.end.line ?? startLine;
+      const startOffset = node.position?.start.offset ?? 0;
+      const endOffset = node.position?.end.offset ?? startOffset;
+      const ownEndOffset = earliestNestedListOffset(node) ?? endOffset;
+      const section = sectionAt(startLine);
+      let id: string;
+      let parent: string;
+      let depth: number;
+      if (enclosing === undefined) {
+        parent = "root";
+        const next = (rootCounts.get(section) ?? 0) + 1;
+        rootCounts.set(section, next);
+        id = `${section}#${String(next)}`;
+        depth = 1;
+      } else {
+        parent = enclosing.id;
+        const next = (childCounts.get(parent) ?? 0) + 1;
+        childCounts.set(parent, next);
+        id = `${parent}.${String(next)}`;
+        depth = enclosing.depth + 1;
+      }
+      const { state: checkbox, stripPrefix } = detectCheckbox(node);
+      const item: DocumentItem = {
+        id,
+        section,
+        parent,
+        depth,
+        order: items.length + 1,
+        startLine,
+        endLine,
+        startOffset,
+        endOffset,
+        ownEndOffset,
+        ownMarkdown: markdown.slice(startOffset, ownEndOffset).trimEnd(),
+        bodyMarkdown: markdown.slice(startOffset, endOffset),
+        text: extractItemText(node, stripPrefix),
+        tags: extractItemTags(node),
+        ...(checkbox === undefined ? {} : { checkbox }),
+        links: extractItemLinks(node),
+      };
+      items.push(item);
+      for (const child of node.children) {
+        visit(child, item);
+      }
+      return;
+    }
+    if ("children" in node) {
+      for (const child of node.children) {
+        visit(child as RootContent, enclosing);
+      }
+    }
+  };
+  visit(tree, undefined);
+  return items;
 }

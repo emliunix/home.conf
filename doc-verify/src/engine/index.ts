@@ -63,14 +63,17 @@ export async function runProgram(input: RunProgramInput): Promise<EngineReport> 
   const program: Program = { ...compiled, constraints: selected, rules: reachableRules(compiled, selected) };
   const skipped = compiled.constraints.filter((constraint) => !inProfile(constraint.profiles)).map((constraint) => constraint.id);
 
+  const itemDemand = itemUsage(program);
   const documents = new Map<string, DocumentFacts>();
   for (const document of input.documents) {
     if (documents.has(document.path)) {
       throw new BlockedError(`document ${document.path} is listed twice`);
     }
-    documents.set(document.path, documentFacts(document));
+    documents.set(document.path, documentFacts(document, { includeItems: itemDemand.includeItems }));
   }
-  const facts = [...documents.values()].flatMap((document) => document.facts) as FactTerm[];
+  const facts = [...documents.values()]
+    .flatMap((document) => document.facts as FactTerm[])
+    .filter((fact) => !isItemCorePredicate(fact.functor) || itemDemand.predicates.has(fact.functor));
   const store = new OracleStore();
   const requests: RequestRecord[] = [];
   let failure: EngineFailure | undefined;
@@ -269,4 +272,48 @@ function reachableRules(program: Program, constraints: Constraint[]): Rule[] {
     }
   }
   return program.rules.filter((rule) => needed.has(rule.predicate));
+}
+
+function isItemCorePredicate(functor: string): boolean {
+  return functor === "core::item" || functor.startsWith("core::item_");
+}
+
+/**
+ * Which `core::item*` predicates the compiled, profile-filtered program references and whether
+ * it needs item extraction (either through a `core::item*` predicate or an item evidence oracle).
+ */
+export function itemUsage(program: Program): { includeItems: boolean; predicates: Set<string> } {
+  const predicates = new Set<string>();
+  const referencedOracles = new Set<string>();
+  const oracleByPred = new Map(program.oracles.map((oracle) => [oracle.predicate, oracle]));
+  const visit = (literals: Literal[]): void => {
+    for (const literal of literals) {
+      if (literal.kind === "pos" || literal.kind === "neg") {
+        if (isItemCorePredicate(literal.predicate)) {
+          predicates.add(literal.predicate);
+        }
+        if (oracleByPred.has(literal.predicate)) {
+          referencedOracles.add(literal.predicate);
+        }
+      } else if (literal.kind === "count") {
+        visit(literal.goal);
+      }
+    }
+  };
+  for (const rule of program.rules) {
+    visit(rule.body);
+  }
+  for (const constraint of program.constraints) {
+    visit(constraint.forall);
+    visit(constraint.goal);
+  }
+  let usesItemEvidence = false;
+  for (const pred of referencedOracles) {
+    const form = oracleByPred.get(pred)?.evidence.form;
+    if (form === "item_own" || form === "item_body" || form === "item_union") {
+      usesItemEvidence = true;
+      break;
+    }
+  }
+  return { includeItems: predicates.size > 0 || usesItemEvidence, predicates };
 }

@@ -1,0 +1,80 @@
+# Native mutation table proving every typed-item and works-map constraint flips RED on its
+# seeded defect and stays GREEN on clean wording edits.
+schema_version: 1
+kind: mutation-table
+document: fixtures/typed-items.md
+module: fixtures/typed-items.module.yaml
+artifact_kind: note
+constraints:
+  - decision-has-rationale
+  - decision-children-typed
+  - no-nested-decision
+  - claim-has-evidence
+  - action-has-checkbox
+  - open-not-checked
+  - checked-question-resolved
+  - work-map-depth
+  - work-map-nmem
+  - work-map-no-checkbox
+uncovered: {}
+rows:
+  - id: M1
+    kind: kill
+    expect: decision-has-rationale
+    from: "  - #rationale Zero new dependencies and no GFM side-effects on tables or autolinks\n"
+    to: "  - #evidence Zero new dependencies and no GFM side-effects on tables or autolinks\n"
+  - id: M2
+    kind: kill
+    expect: decision-children-typed
+    from: "  - #tradeoff Checkbox prefix parsed directly from the first paragraph text node\n"
+    to: "  - Checkbox prefix parsed directly from the first paragraph text node\n"
+  - id: M3
+    kind: kill
+    expect: no-nested-decision
+    from: "  - #tradeoff Checkbox prefix parsed directly from the first paragraph text node\n"
+    to: "  - #tradeoff #decision Nested decision under decision\n    - #rationale Nested rationale\n"
+  - id: M4
+    kind: kill
+    expect: claim-has-evidence
+    from: "  - #evidence Item extraction is skipped when no core.item* predicate or item evidence is referenced\n"
+    to: "  - Item extraction is skipped when no core.item* predicate or item evidence is referenced\n"
+  - id: M5
+    kind: kill
+    expect: action-has-checkbox
+    from: "- [ ] #action Add native typed-items mutation table\n"
+    to: "- #action Add native typed-items mutation table\n"
+  - id: M6
+    kind: kill
+    expect: open-not-checked
+    from: "- [ ] #open Evaluate wikilink alias normalization\n"
+    to: "- [x] #open Evaluate wikilink alias normalization\n"
+  - id: M7
+    kind: kill
+    expect: checked-question-resolved
+    from: "  - #answer Yes, `<S>#<k>` and `<Parent>.<k>` are collision-free\n"
+    to: "  - Yes, `<S>#<k>` and `<Parent>.<k>` are collision-free\n"
+  - id: M8
+    kind: kill
+    expect: work-map-depth
+    from: "  - Design record and fact vocabulary [mem](nowledgemem://note/14)\n"
+    to: "  - Design record and fact vocabulary [mem](nowledgemem://note/14)\n    - Grandchild exceeds depth two\n"
+  - id: M9
+    kind: kill
+    expect: work-map-nmem
+    from: "  - Design record and fact vocabulary [mem](nowledgemem://note/14)\n"
+    to: "  - Design record and fact vocabulary [web](https://example.com/14)\n"
+  - id: M10
+    kind: kill
+    expect: work-map-no-checkbox
+    from: "- Engine list-item facts\n"
+    to: "- [ ] Engine list-item facts\n"
+  - id: K1
+    kind: keep
+    note: "rewording bullet prose while keeping tags stays PASS"
+    from: "Zero new dependencies and no GFM side-effects on tables or autolinks"
+    to: "Avoids extra npm dependencies and keeps plain CommonMark parsing"
+  - id: K2
+    kind: keep
+    note: "an untagged bullet outside a decision stays unconstrained"
+    from: "- [ ] #open Evaluate wikilink alias normalization\n"
+    to: "- [ ] #open Evaluate wikilink alias normalization\n- Plain untagged reminder with #fff color\n"

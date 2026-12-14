@@ -11,8 +11,8 @@ with a finding.
 
 ## Evidence and spans
 
-Evidence is a section expression — `core.own`, `core.body`, or `core.union` — carried with its
-piece offsets. A **non-passing** atom (label fails or unknown) gets a **span**: one follow-up
+Evidence is a section expression (`core.own`, `core.body`, or `core.union`) or an item expression
+(`core.item_own`, `core.item_body`, or `core.item_union`) carried with its piece offsets. A **non-passing** atom (label fails or unknown) gets a **span**: one follow-up
 `choose` over the evidence's sentences (`sentenceSpans`), or, when that cannot be judged, the
 section span labelled not judged (`sectionSpan`). A sentence is a whole sentence across its
 wrapped lines, not a line fragment.
