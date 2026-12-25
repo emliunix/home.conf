@@ -223,7 +223,8 @@ async function checkArtifact(input: {
       `${companionPath} carries a v1 verification: block, which is ignored; the rule's modules verify this document`));
   }
   return checkWithModules({ ...input, modules: modulesFor(input.rule, companion, companionPath), sections, findings, warnings,
-    ...(companion?.document.status === undefined ? {} : { companionStatus: companion.document.status }) });
+    ...(companion?.document.status === undefined ? {} : { companionStatus: companion.document.status }),
+    ...(companion?.maxOracleEvidenceBytes === undefined ? {} : { maxOracleEvidenceBytes: companion.maxOracleEvidenceBytes }) });
 }
 
 /**
@@ -268,6 +269,7 @@ async function checkWithModules(input: {
   findings: Finding[];
   warnings: WarningDiagnostic[];
   companionStatus?: string;
+  maxOracleEvidenceBytes?: number;
 }): Promise<ArtifactReport> {
   const statusSection = input.sections.find((section) => section.id === "status");
   const status = input.rule.status_from === "title"
@@ -330,6 +332,7 @@ async function checkWithModules(input: {
   const report = await runProgram({
     moduleYaml: composed.yaml,
     documents: [{ path: input.file, markdown: input.blob.content, meta, ...input.repository,
+      ...(input.maxOracleEvidenceBytes === undefined ? {} : { maxOracleEvidenceBytes: input.maxOracleEvidenceBytes }),
       ...(input.selectedIds === undefined ? {} : { selected: input.selectedIds }) }],
     backend,
     ...(unavailable === undefined ? {} : { unavailable }),
@@ -348,7 +351,8 @@ async function checkWithModules(input: {
   // vacuously satisfied and adds nothing. The artifact verdict stays the engine's own.
   for (const constraint of report.constraints) {
     for (const binding of constraint.bindings) {
-      if (binding.status === "satisfied") {
+      // A skip-waived binding carries no finding: the consolidation warning is its whole signal.
+      if (binding.status === "satisfied" || binding.waived === true) {
         continue;
       }
       // An undetermined binding whose oracle was never asked because the engine failed (no
@@ -361,6 +365,13 @@ async function checkWithModules(input: {
       const reason = unasked ? report.failure?.message ?? "evidence not resolved" : item.reason;
       findings.push(reason === undefined ? item : { ...item, reason });
     }
+  }
+  // Over-cap evidence skips are warnings, never findings: the document is due for consolidation
+  // (definitions belong in one place; the others reference by id) and the verdict does not
+  // degrade for the skipped atom. A warning names document, oracle, bytes and cap.
+  for (const skip of report.oracleSkips) {
+    base.warnings.push(warning(input.file, "semantic.evidence-over-cap",
+      `${skip.atom}: ${skip.reason}`));
   }
   // An engine failure that decided nothing (every constraint was decided without the judge)
   // does not turn a PASS into a finding.

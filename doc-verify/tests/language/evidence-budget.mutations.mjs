@@ -41,13 +41,14 @@ const MUTATIONS = [
   { id: "M1", file: "doc-verify/tests/language/evidence-budget.test.ts",
     from: "const CAP = 32_000;",
     to: "const CAP = 24_000;",
-    // A 30,000-byte section under a 24,000-byte cap must BLOCK, so the under-cap row cannot pass.
+    // A 30,000-byte section under a 24,000-byte cap must SKIP, so the under-cap row cannot pass.
     name: "judges a union just under the calibrated cap" },
   { id: "M2", file: "doc-verify/src/engine/oracles.ts",
-    from: "    if (oracle.maxBytes !== undefined && bytes > oracle.maxBytes) {",
+    from: "    if (effectiveCap !== undefined && bytes > effectiveCap) {",
     to: "    if (false) {",
-    // Removing the item-cap comparison entirely: the over-cap row must stop BLOCKing.
-    name: "BLOCKs a union above the calibrated cap, naming max_bytes rather than the item" },
+    // Removing the cap comparison entirely: the over-cap atom is then sent to the judge, so the
+    // skip row -- which asserts zero requests and one oracle skip -- must redden.
+    name: "skips a union above the calibrated cap -- waived, warning-level, never BLOCKED" },
   { id: "M3", file: "doc-verify/src/engine/oracles.ts",
     from: "  if (alone > limit) {",
     to: "  if (false) {",
@@ -55,11 +56,12 @@ const MUTATIONS = [
     // so the row asserting the ceiling is binding must redden.
     name: "keeps the cap BELOW the judge's state ceiling, so the cap is the binding rule" },
   { id: "M4", file: "doc-verify/tests/language/evidence-budget.test.ts",
-    from: '    expect(failure).toContain("above max_bytes 32000");',
-    to: '    expect(failure).toContain("above max_bytes 16000");',
-    // The removal-red's OWN reverse: if the calibrated cap is reported as the inherited 16,000, the
-    // over-cap row's message assertion must fail. This is what makes row 3's 16,000 discriminating.
-    name: "BLOCKs a union above the calibrated cap, naming max_bytes rather than the item" },
+    from: 'expect(report.oracleSkips[0]?.reason).toContain("above the oracle cap of 32000");',
+    to: 'expect(report.oracleSkips[0]?.reason).toContain("above the oracle cap of 16000");',
+    // The skip message's OWN reverse: if the cap the skip names is the inherited 16,000 rather
+    // than the calibrated one, the skip row's assertion must fail. This keeps the byte/cap detail
+    // of the warning discriminating rather than decorative.
+    name: "skips a union above the calibrated cap -- waived, warning-level, never BLOCKED" },
 ];
 
 const results = [];

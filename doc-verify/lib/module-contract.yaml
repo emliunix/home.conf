@@ -3,6 +3,11 @@
 # Dated or progress prose (a date, "round N", "we tried" / "then changed") is a structural NO-GO;
 # a literal date or phrase inside a code span or fenced block is a format example and is skipped.
 # A worked example lives at doc-verify/lib/examples/module-contract.md.
+# Evidence over the cap skips the oracle with a consolidation warning, never a failure:
+# the first response is deduplication -- a definition lives in ONE of contract, model or
+# properties and the others reference it by id. A companion's
+# verification.max_oracle_evidence_bytes is the deliberate response for genuinely dense
+# documents, not the default escape.
 schema_version: 2
 kind: verification-module
 module: doc-verify.module-contract

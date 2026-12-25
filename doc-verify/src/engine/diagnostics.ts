@@ -27,6 +27,8 @@ export interface ProofOracle {
   threshold: number;
   round: number;
   cacheHit: boolean;
+  /** The atom was deliberately not asked: its evidence exceeds the effective evidence cap. */
+  skipped?: boolean;
   /** The oracle's own note (a missing or misaligned distribution, a tie, a threshold demotion). */
   finding?: string | undefined;
   /** The deciding span for a non-passing atom (option B), or the section fallback (option C). */
@@ -46,6 +48,11 @@ export interface BindingReport {
   status: BindingStatus;
   /** Whether the forall binding itself is certain; a merely possible binding is never violated. */
   certain: boolean;
+  /**
+   * The binding is undetermined only because its oracle atoms were deliberately skipped over
+   * the evidence cap (the consolidation signal), so the verdict does not degrade for it.
+   */
+  waived?: boolean;
   values: Record<string, string>;
   message: string;
   repair: string | undefined;
@@ -58,6 +65,8 @@ export interface BindingReport {
 export interface ConstraintReport {
   id: string;
   status: BindingStatus;
+  /** Every undetermined binding is skip-waived; the verdict ignores this constraint's undetermination. */
+  waived?: boolean;
   severity: "error" | "warning";
   weight: number;
   mode: "require" | "forbid";
@@ -112,6 +121,8 @@ export interface EngineReport {
   constraints: ConstraintReport[];
   /** Constraints outside the selected profile. */
   skipped: string[];
+  /** Oracle atoms deliberately not asked because their evidence exceeded the effective cap. */
+  oracleSkips: Array<{ atom: string; bytes: number; reason: string }>;
   /** Every oracle atom asked or resolved, in round then key order. */
   oracles: OracleLeaf[];
   findings: string[];
@@ -159,11 +170,11 @@ export function decideVerdict(constraints: ConstraintReport[], failure: EngineFa
   if (failure !== undefined && constraints.some((constraint) => constraint.status === "undetermined")) {
     return { verdict: failure.verdict, decidedBy: "engine" };
   }
-  const undetermined = errors.find((constraint) => constraint.status === "undetermined");
+  const undetermined = errors.find((constraint) => constraint.status === "undetermined" && constraint.waived !== true);
   if (undetermined !== undefined) {
     return { verdict: "NEEDS-REVIEW", decidedBy: undetermined.id };
   }
-  const warnings = constraints.filter((constraint) => constraint.severity === "warning");
+  const warnings = constraints.filter((constraint) => constraint.severity === "warning" && constraint.waived !== true);
   const total = warnings.reduce((sum, constraint) => sum + constraint.weight, 0);
   const satisfied = warnings.filter((constraint) => constraint.status === "satisfied").reduce((sum, constraint) => sum + constraint.weight, 0);
   if (total > 0 && satisfied / total < warningThreshold) {
