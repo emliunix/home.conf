@@ -1,5 +1,6 @@
 Reporting style
 A claim is only as good as its instrument
+Prepare real candidates and expose debug levers
 Registries and mirrors
 Containers (podman + podman-compose)
 Owned resources
